@@ -1,4 +1,4 @@
-package com.example.celuamigo.ui.Components
+package com.example.celuamigo.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
@@ -54,7 +54,7 @@ fun HelpFab(
         }
 
         FloatingActionButton(
-            modifier = Modifier.size(72.dp), // 👈 FAB grande
+            modifier = Modifier.size(72.dp),
             onClick = { isOpen = !isOpen }
         ) {
             Icon(
