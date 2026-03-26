@@ -10,6 +10,10 @@
     <!--Permisos para las llamadas -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <!--Permisos de internet-->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--permisos audio-->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -34,9 +38,9 @@
         android:theme="@style/Theme.Celuamigo"
         tools:targetApi="34">
 
-        <!-- Actividad principal -->
+        <!-- Pantalla de bienvenida (primera vez) -->
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.WelcomeActivity"
             android:exported="true"
             android:theme="@style/Theme.Celuamigo">
             <intent-filter>
@@ -44,6 +48,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Actividad principal -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Celuamigo" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -54,15 +64,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!--Actividad para contactos
-        <activity
-            android:name=".ui.ContactsActivity"
-            android:exported="false"
-            android:label="Llamar a..."
-            android:theme="@style/Theme.Celuamigo"
-            android:launchMode="singleTask"
-            android:taskAffinity="" /> -->
 
         <service
             android:name=".services.FloatingBubbleService"

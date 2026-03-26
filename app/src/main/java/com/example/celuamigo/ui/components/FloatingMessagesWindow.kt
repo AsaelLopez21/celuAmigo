@@ -224,7 +224,7 @@ private fun MessageContactItem(
                 text = contact.name,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = Color.Black,
             )
         }
 
@@ -241,7 +241,7 @@ private fun MessageContactItem(
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
-                    text = "\nEnviar\nmensaje",
+                    text = "Enviar\nmensaje",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -249,7 +249,7 @@ private fun MessageContactItem(
                 )
             }
 
-            Button(
+           /* Button(
                 onClick = onSendAudio,
                 modifier = Modifier
                     .weight(1f)
@@ -264,7 +264,7 @@ private fun MessageContactItem(
                     textAlign = TextAlign.Center,
                     lineHeight = 20.sp,
                 )
-            }
+            }*/
         }
 
         Spacer(Modifier.height(8.dp))

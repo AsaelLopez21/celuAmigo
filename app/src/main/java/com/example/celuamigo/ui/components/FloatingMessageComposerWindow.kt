@@ -231,7 +231,7 @@ private fun MessageComposerUI(
                             enabled = if (messageType == MessageType.TEXT) messageText.isNotEmpty() else recordedFile != null,  
                         ) {
                             Text(
-                                text = "\nEnviar\nSMS",
+                                text = "Enviar\nSMS",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 textAlign = TextAlign.Center,
@@ -255,7 +255,7 @@ private fun MessageComposerUI(
                             enabled = if (messageType == MessageType.TEXT) messageText.isNotEmpty() else recordedFile != null,  
                         ) {
                             Text(
-                                text = "\nEnviar\nWhatsApp",
+                                text = "Enviar\nWhatsApp",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 textAlign = TextAlign.Center,

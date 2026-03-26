@@ -1,0 +1,174 @@
+package com.example.celuamigo.helpers
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.provider.Settings
+import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
+import com.example.celuamigo.models.DiagnosticResult
+
+/**
+ * Ejecuta diagnósticos para ayudar al usuario a resolver problemas comunes
+ * al usar su teléfono (llamadas, mensajes, sonido, etc).
+ */
+object DiagnosticsHelper {
+
+    fun checkAirplaneMode(context: Context): DiagnosticResult {
+        val isAirplaneModeOn = Settings.Global.getInt(
+            context.contentResolver,
+            Settings.Global.AIRPLANE_MODE_ON,
+            0
+        ) != 0
+
+        return if (isAirplaneModeOn) {
+            DiagnosticResult.Error(
+                message = "El modo avión está activado",
+                solution = "Desliza desde arriba de la pantalla y toca el ícono de avión para desactivarlo"
+            )
+        } else {
+            DiagnosticResult.OK("El modo avión está desactivado")
+        }
+    }
+
+    fun checkSimCard(context: Context): DiagnosticResult {
+        val telephonyManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+
+        return when (telephonyManager.simState) {
+            TelephonyManager.SIM_STATE_ABSENT -> {
+                DiagnosticResult.Error(
+                    message = "No hay tarjeta SIM en el teléfono",
+                    solution = "Inserta tu tarjeta SIM en el teléfono. Si no sabes cómo, pide ayuda para abrir la ranura de la SIM"
+                )
+            }
+            TelephonyManager.SIM_STATE_NETWORK_LOCKED -> {
+                DiagnosticResult.Error(
+                    message = "La tarjeta SIM está bloqueada",
+                    solution = "Llama a tu compañía telefónica (Telcel, Movistar, AT&T) para desbloquear tu SIM"
+                )
+            }
+            TelephonyManager.SIM_STATE_PIN_REQUIRED -> {
+                DiagnosticResult.Error(
+                    message = "La SIM necesita que ingreses el PIN",
+                    solution = "Apaga y enciende el teléfono. Cuando prenda, te pedirá el PIN de la SIM (4 números)"
+                )
+            }
+            TelephonyManager.SIM_STATE_PUK_REQUIRED -> {
+                DiagnosticResult.Error(
+                    message = "La SIM está bloqueada y necesita código PUK",
+                    solution = "Llama a tu compañía telefónica y pide el código PUK. NO intentes más veces o se bloqueará permanentemente"
+                )
+            }
+            TelephonyManager.SIM_STATE_READY -> {
+                DiagnosticResult.OK("Tu tarjeta SIM está funcionando correctamente")
+            }
+            else -> {
+                DiagnosticResult.Warning(
+                    message = "No se puede leer el estado de la SIM",
+                    solution = "Apaga y enciende el teléfono. Si continúa, saca y vuelve a insertar la tarjeta SIM"
+                )
+            }
+        }
+    }
+
+    fun checkNetworkSignal(context: Context): DiagnosticResult {
+        val telephonyManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return DiagnosticResult.Warning(
+                message = "No se puede verificar la señal",
+                solution = "Se requiere permiso para leer el estado del teléfono"
+            )
+        }
+
+        val networkType = telephonyManager.dataNetworkType
+
+        return if (networkType == TelephonyManager.NETWORK_TYPE_UNKNOWN) {
+            DiagnosticResult.Warning(
+                message = "No hay señal de red móvil",
+                solution = "Estás en un lugar sin cobertura. Muévete a un lugar con mejor señal o acércate a una ventana"
+            )
+        } else {
+            DiagnosticResult.OK("Hay señal de red móvil")
+        }
+    }
+
+    fun checkBalance(): DiagnosticResult {
+        return DiagnosticResult.Info(
+            "Para verificar tu saldo, marca *133# y presiona llamar. Te aparecerá un mensaje con tu saldo disponible"
+        )
+    }
+
+    fun checkRingerVolume(context: Context): DiagnosticResult {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val ringerMode = audioManager.ringerMode
+        val ringerVolume = audioManager.getStreamVolume(AudioManager.STREAM_RING)
+        val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_RING)
+
+        return when (ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> {
+                DiagnosticResult.Error(
+                    message = "El teléfono está en silencio",
+                    solution = "Presiona varias veces el botón de subir volumen (en el lado del teléfono) hasta que suba el volumen"
+                )
+            }
+            AudioManager.RINGER_MODE_VIBRATE -> {
+                DiagnosticResult.Warning(
+                    message = "El teléfono solo vibra, no suena",
+                    solution = "Presiona varias veces el botón de subir volumen (en el lado del teléfono) hasta que suene"
+                )
+            }
+            else -> {
+                if (ringerVolume == 0) {
+                    DiagnosticResult.Warning(
+                        message = "El volumen está al mínimo",
+                        solution = "Presiona varias veces el botón de subir volumen (en el lado del teléfono)"
+                    )
+                } else {
+                    DiagnosticResult.OK("El volumen del timbre está en $ringerVolume de $maxVolume")
+                }
+            }
+        }
+    }
+
+    fun checkDoNotDisturb(): DiagnosticResult {
+        return DiagnosticResult.Info(
+            "Si no te suenan las llamadas, verifica que no tengas activado 'No Molestar'. " +
+                    "Desliza desde arriba de la pantalla y busca el ícono de luna o campana tachada"
+        )
+    }
+
+    fun checkWifiConnection(context: Context): DiagnosticResult {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+        val network = connectivityManager.activeNetwork
+        val capabilities = connectivityManager.getNetworkCapabilities(network)
+
+        val isWifiConnected = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        val hasMobileData = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+
+        return when {
+            isWifiConnected -> DiagnosticResult.OK("Conectado a WiFi")
+            hasMobileData -> DiagnosticResult.Info("Usando datos móviles (el WiFi está apagado)")
+            else -> DiagnosticResult.Warning(
+                message = "No hay conexión a internet",
+                solution = "Para usar WhatsApp necesitas WiFi o datos móviles. Ve a Ajustes y actívalos"
+            )
+        }
+    }
+
+    fun checkWhatsAppInstalled(context: Context): DiagnosticResult {
+        return try {
+            context.packageManager.getPackageInfo("com.whatsapp", 0)
+            DiagnosticResult.OK("WhatsApp está instalado en tu teléfono")
+        } catch (_: Exception) {
+            DiagnosticResult.Warning(
+                message = "WhatsApp no está instalado",
+                solution = "Si quieres usar WhatsApp, pide ayuda para instalarlo desde Play Store"
+            )
+        }
+    }
+}

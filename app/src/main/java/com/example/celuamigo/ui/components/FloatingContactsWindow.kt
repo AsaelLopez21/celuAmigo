@@ -237,7 +237,7 @@ private fun ContactItemLarge(
                 text = contact.name,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = Color.Black,
             )
         }
 
@@ -257,7 +257,7 @@ private fun ContactItemLarge(
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
-                    text = "\nLlamada\nnormal",
+                    text = "Llamada\nnormal",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -276,7 +276,7 @@ private fun ContactItemLarge(
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
-                    text = "\nLlamar por\nWhatsApp",
+                    text = "Llamar por\nWhatsApp",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
