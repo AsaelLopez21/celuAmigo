@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,12 +73,23 @@ class FloatingSettingsWindow(
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(viewModelStoreOwner)
             setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                CeluamigoTheme {
+                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+                var darkTheme by remember { 
+                    mutableStateOf(prefs.getBoolean("dark_theme", false)) 
+                }
+
+                CeluamigoTheme(darkTheme = darkTheme) {
                     SettingsUI(
                         appSettings        = appSettings,
                         systemSettings     = systemSettings,
+                        isDarkTheme        = darkTheme,
+                        onThemeToggle      = {
+                            darkTheme = !darkTheme
+                            prefs.edit().putBoolean("dark_theme", darkTheme).apply()
+                        },
                         onAppSettingClick  = onAppSettingClick,
                         onSystemSettingClick = onSystemSettingClick,
                         onClose            = {
@@ -100,7 +112,12 @@ class FloatingSettingsWindow(
     fun dismiss() {
         if (!isShowing) return
         try {
-            floatingView?.let { windowManager?.removeView(it) }
+            floatingView?.let { view ->
+                if (view.isAttachedToWindow) {
+                    windowManager?.removeViewImmediate(view)
+                }
+            }
+            floatingView = null
             isShowing = false
         } catch (e: Exception) {
             e.printStackTrace()
@@ -112,6 +129,8 @@ class FloatingSettingsWindow(
 private fun SettingsUI(
     appSettings: List<AppSettingItem>,
     systemSettings: List<SystemSettingItem>,
+    isDarkTheme: Boolean,
+    onThemeToggle: () -> Unit,
     onAppSettingClick: (AppSettingItem) -> Unit,
     onSystemSettingClick: (SystemSettingItem) -> Unit,
     onClose: () -> Unit,
@@ -129,13 +148,13 @@ private fun SettingsUI(
                 .fillMaxHeight(0.8f)
                 .clickable(enabled = false) { },
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
                         .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -143,7 +162,7 @@ private fun SettingsUI(
                         text = "Ajustes",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1F2937),
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
 
@@ -154,23 +173,28 @@ private fun SettingsUI(
                         Icon(
                             Icons.Default.Close,
                             "Cerrar",
-                            tint = Color(0xFF6B7280),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
                         )
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 1.dp)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item {
                         SectionHeader("Configuración de Celuamigo")
+                    }
+
+                    item {
+                        ThemeToggleCard(
+                            isDarkTheme = isDarkTheme,
+                            onThemeToggle = onThemeToggle
+                        )
                     }
 
                     items(appSettings) { setting ->
@@ -184,14 +208,14 @@ private fun SettingsUI(
                     }
 
                     item {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(8.dp))
                         SectionHeader("Ajustes del teléfono")
                     }
 
                     items(systemSettings) { setting ->
                         SettingCard(
                             title = setting.title,
-                            description = setting.description,
+                            description = descriptionForSystemSetting(setting.id),
                             icon = setting.icon,
                             showExternalIcon = true,
                             onClick = { onSystemSettingClick(setting) }
@@ -203,14 +227,90 @@ private fun SettingsUI(
     }
 }
 
+private fun descriptionForSystemSetting(id: String): String {
+    return when(id) {
+        "sound" -> "Ajusta el volumen del timbre y notificaciones"
+        "display" -> "Cambia el tamaño de letra y brillo"
+        "accessibility" -> "Opciones para facilitar el uso del teléfono"
+        "wifi" -> "Conectar a redes WiFi"
+        "data" -> "Activar o desactivar datos móviles"
+        else -> ""
+    }
+}
+
+@Composable
+private fun ThemeToggleCard(
+    isDarkTheme: Boolean,
+    onThemeToggle: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onThemeToggle),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(10.dp)
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+            }
+
+            Spacer(Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isDarkTheme) "Modo claro" else "Modo oscuro",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (isDarkTheme) "Cambiar a fondo blanco" else "Cambiar a fondo oscuro",
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Switch(
+                checked = isDarkTheme,
+                onCheckedChange = { onThemeToggle() },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.secondary,
+                    checkedTrackColor = MaterialTheme.colorScheme.secondaryContainer,
+                )
+            )
+        }
+    }
+}
+
 @Composable
 private fun SectionHeader(title: String) {
     Text(
         text = title,
         fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Color(0xFF6B7280),
-        modifier = Modifier.padding(bottom = 8.dp),
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(bottom = 4.dp),
     )
 }
 
@@ -227,20 +327,20 @@ private fun SettingCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5E7EB)),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .background(
-                        color = Color(0xFF3B82F6).copy(alpha = 0.15f),
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(10.dp)
                     ),
                 contentAlignment = Alignment.Center,
@@ -249,7 +349,7 @@ private fun SettingCard(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(26.dp),
-                    tint = Color(0xFF3B82F6),
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -259,14 +359,14 @@ private fun SettingCard(
                 Text(
                     text = title,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1F2937),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = description,
                     fontSize = 15.sp,
-                    color = Color(0xFF6B7280),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp,
                 )
             }
@@ -275,7 +375,7 @@ private fun SettingCard(
                 imageVector = if (showExternalIcon) Icons.Default.OpenInNew else Icons.Default.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = Color(0xFFD1D5DB),
+                tint = MaterialTheme.colorScheme.outline,
             )
         }
     }

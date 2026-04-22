@@ -46,6 +46,6 @@ object PreferencesHelper {
     }
 
     private fun getDefaultBubbleOrder(): List<String> {
-        return listOf("call", "messages", "settings", "fix", "close")
+        return listOf("call", "dial", "messages", "settings", "fix", "close")
     }
 }

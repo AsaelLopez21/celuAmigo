@@ -55,7 +55,9 @@ fun HelpFab(
 
         FloatingActionButton(
             modifier = Modifier.size(72.dp),
-            onClick = { isOpen = !isOpen }
+            onClick = { isOpen = !isOpen },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         ) {
             Icon(
                 imageVector = if (isOpen)
@@ -77,6 +79,8 @@ fun MiniFab(
 ) {
     ExtendedFloatingActionButton(
         onClick = onClick,
+        containerColor = MaterialTheme.colorScheme.secondary,
+        contentColor = MaterialTheme.colorScheme.onSecondary,
         icon = { Icon(icon, contentDescription = label) },
         text = {
             Text(

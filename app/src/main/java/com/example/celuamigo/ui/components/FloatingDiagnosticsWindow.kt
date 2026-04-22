@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,9 +73,13 @@ class FloatingDiagnosticsWindow(
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(viewModelStoreOwner)
             setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                CeluamigoTheme {
+                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+                val darkTheme = prefs.getBoolean("dark_theme", false)
+
+                CeluamigoTheme(darkTheme = darkTheme) {
                     DiagnosticsMainUI(
                         categories       = categories,
                         onCategoryClick  = onCategoryClick,
@@ -98,7 +103,12 @@ class FloatingDiagnosticsWindow(
     fun dismiss() {
         if (!isShowing) return
         try {
-            floatingView?.let { windowManager?.removeView(it) }
+            floatingView?.let { view ->
+                if (view.isAttachedToWindow) {
+                    windowManager?.removeViewImmediate(view)
+                }
+            }
+            floatingView = null
             isShowing = false
         } catch (e: Exception) {
             e.printStackTrace()
@@ -122,16 +132,16 @@ private fun DiagnosticsMainUI(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.75f)
+                .fillMaxHeight(0.8f)
                 .clickable(enabled = false) { },
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
                         .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -139,7 +149,7 @@ private fun DiagnosticsMainUI(
                         text = "¿Qué necesitas arreglar?",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1F2937),
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
 
@@ -150,18 +160,16 @@ private fun DiagnosticsMainUI(
                         Icon(
                             Icons.Default.Close,
                             "Cerrar",
-                            tint = Color(0xFF6B7280),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
                         )
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 1.dp)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -187,13 +195,13 @@ private fun SimpleProblemCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5E7EB)),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -219,14 +227,14 @@ private fun SimpleProblemCard(
                 Text(
                     text = category.title,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1F2937),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = category.description,
                     fontSize = 15.sp,
-                    color = Color(0xFF6B7280),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp,
                 )
             }
@@ -235,160 +243,8 @@ private fun SimpleProblemCard(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = Color(0xFFD1D5DB),
+                tint = MaterialTheme.colorScheme.outline,
             )
-        }
-    }
-}
-
-@Composable
-fun DiagnosticDetailUI(
-    category: ProblemCategory,
-    results: List<Pair<String, DiagnosticResult>>,
-    onBack: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(category.color)
-                .padding(16.dp)
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.Default.ArrowBack,
-                    "Volver",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 56.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    category.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(40.dp),
-                    tint = Color.White,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = category.title,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(results) { (title, result) ->
-                DiagnosticResultCard(title, result)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiagnosticResultCard(
-    title: String,
-    result: DiagnosticResult,
-) {
-    val (icon, color, statusText) = when (result) {
-        is DiagnosticResult.OK -> Triple(Icons.Default.CheckCircle, StatusOk, "Todo bien")
-        is DiagnosticResult.Warning -> Triple(Icons.Default.Warning, StatusWarning, "Atención")
-        is DiagnosticResult.Error -> Triple(Icons.Default.Error, StatusError, "Problema")
-        is DiagnosticResult.Info -> Triple(Icons.Default.Info, StatusInfo, "Info")
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = color.copy(alpha = 0.1f)
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = statusText,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = color,
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                text = when (result) {
-                    is DiagnosticResult.OK -> result.message
-                    is DiagnosticResult.Warning -> result.message
-                    is DiagnosticResult.Error -> result.message
-                    is DiagnosticResult.Info -> result.message
-                },
-                fontSize = 16.sp,
-                color = TextPrimary,
-            )
-
-            when (result) {
-                is DiagnosticResult.Warning, is DiagnosticResult.Error -> {
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = color.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(8.dp))
-
-                    Text(
-                        text = "Solución:",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = color,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = when (result) {
-                            is DiagnosticResult.Warning -> result.solution
-                            is DiagnosticResult.Error -> result.solution
-                            else -> ""
-                        },
-                        fontSize = 16.sp,
-                        color = TextPrimary,
-                    )
-                }
-                else -> {}
-            }
         }
     }
 }

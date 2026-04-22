@@ -1,20 +1,17 @@
-package com.example.celuamigo.helpers
+package com.example.celuamigo.utils
 
-import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.provider.Settings
 import android.telephony.TelephonyManager
-import androidx.core.content.ContextCompat
 import com.example.celuamigo.models.DiagnosticResult
 
-/**
- * Ejecuta diagnósticos para ayudar al usuario a resolver problemas comunes
- * al usar su teléfono (llamadas, mensajes, sonido, etc).
- */
+
+ // Ejecuta diagnosticos para ayudar al usuario a resolver problemas comunesal usar su telefono (llamadas, mensajes, sonido, etc).
 object DiagnosticsHelper {
 
     fun checkAirplaneMode(context: Context): DiagnosticResult {
@@ -77,26 +74,28 @@ object DiagnosticsHelper {
     fun checkNetworkSignal(context: Context): DiagnosticResult {
         val telephonyManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
 
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            return DiagnosticResult.Warning(
-                message = "No se puede verificar la señal",
-                solution = "Se requiere permiso para leer el estado del teléfono"
-            )
-        }
+        val simState = telephonyManager.simState
 
-        val networkType = telephonyManager.dataNetworkType
-
-        return if (networkType == TelephonyManager.NETWORK_TYPE_UNKNOWN) {
-            DiagnosticResult.Warning(
-                message = "No hay señal de red móvil",
-                solution = "Estás en un lugar sin cobertura. Muévete a un lugar con mejor señal o acércate a una ventana"
-            )
-        } else {
-            DiagnosticResult.OK("Hay señal de red móvil")
+        return when (simState) {
+            TelephonyManager.SIM_STATE_READY -> {
+                DiagnosticResult.OK("Tu tarjeta SIM está activa. Si no tienes señal, puede ser por la ubicación.")
+            }
+            TelephonyManager.SIM_STATE_ABSENT -> {
+                DiagnosticResult.Error(
+                    message = "No hay tarjeta SIM en el teléfono",
+                    solution = "Inserta tu tarjeta SIM para tener señal de red"
+                )
+            }
+            else -> {
+                DiagnosticResult.Warning(
+                    message = "Problema con la tarjeta SIM",
+                    solution = "Verifica que tu SIM esté insertada correctamente y no esté bloqueada"
+                )
+            }
         }
     }
 
-    fun checkBalance(): DiagnosticResult {
+    fun checkBalance(context: Context): DiagnosticResult {
         return DiagnosticResult.Info(
             "Para verificar tu saldo, marca *133# y presiona llamar. Te aparecerá un mensaje con tu saldo disponible"
         )
@@ -134,7 +133,7 @@ object DiagnosticsHelper {
         }
     }
 
-    fun checkDoNotDisturb(): DiagnosticResult {
+    fun checkDoNotDisturb(context: Context): DiagnosticResult {
         return DiagnosticResult.Info(
             "Si no te suenan las llamadas, verifica que no tengas activado 'No Molestar'. " +
                     "Desliza desde arriba de la pantalla y busca el ícono de luna o campana tachada"
@@ -144,27 +143,31 @@ object DiagnosticsHelper {
     fun checkWifiConnection(context: Context): DiagnosticResult {
         val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
-        val network = connectivityManager.activeNetwork
-        val capabilities = connectivityManager.getNetworkCapabilities(network)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = connectivityManager.activeNetwork
+            val capabilities = connectivityManager.getNetworkCapabilities(network)
 
-        val isWifiConnected = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        val hasMobileData = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            val isWifiConnected = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            val hasMobileData = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
 
-        return when {
-            isWifiConnected -> DiagnosticResult.OK("Conectado a WiFi")
-            hasMobileData -> DiagnosticResult.Info("Usando datos móviles (el WiFi está apagado)")
-            else -> DiagnosticResult.Warning(
-                message = "No hay conexión a internet",
-                solution = "Para usar WhatsApp necesitas WiFi o datos móviles. Ve a Ajustes y actívalos"
-            )
+            return when {
+                isWifiConnected -> DiagnosticResult.OK("Conectado a WiFi")
+                hasMobileData -> DiagnosticResult.Info("Usando datos móviles (el WiFi está apagado)")
+                else -> DiagnosticResult.Warning(
+                    message = "No hay conexión a internet",
+                    solution = "Para usar WhatsApp necesitas WiFi o datos móviles. Ve a Ajustes y actívalos"
+                )
+            }
         }
+
+        return DiagnosticResult.Info("No se puede verificar")
     }
 
     fun checkWhatsAppInstalled(context: Context): DiagnosticResult {
         return try {
             context.packageManager.getPackageInfo("com.whatsapp", 0)
             DiagnosticResult.OK("WhatsApp está instalado en tu teléfono")
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             DiagnosticResult.Warning(
                 message = "WhatsApp no está instalado",
                 solution = "Si quieres usar WhatsApp, pide ayuda para instalarlo desde Play Store"

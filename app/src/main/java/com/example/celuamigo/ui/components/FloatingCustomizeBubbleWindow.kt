@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,9 +70,13 @@ class FloatingCustomizeBubbleWindow(
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(viewModelStoreOwner)
             setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                CeluamigoTheme {
+                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+                val darkTheme = prefs.getBoolean("dark_theme", false)
+
+                CeluamigoTheme(darkTheme = darkTheme) {
                     CustomizeBubbleUI(
                         actions   = actions,
                         onReorder = onReorder,
@@ -95,7 +100,12 @@ class FloatingCustomizeBubbleWindow(
     fun dismiss() {
         if (!isShowing) return
         try {
-            floatingView?.let { windowManager?.removeView(it) }
+            floatingView?.let { view ->
+                if (view.isAttachedToWindow) {
+                    windowManager?.removeViewImmediate(view)
+                }
+            }
+            floatingView = null
             isShowing = false
         } catch (e: Exception) {
             e.printStackTrace()
@@ -121,17 +131,17 @@ private fun CustomizeBubbleUI(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.75f)
+                .fillMaxHeight(0.8f)
                 .clickable(enabled = false) { },
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(16.dp),
+                        .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
@@ -141,43 +151,39 @@ private fun CustomizeBubbleUI(
                         Icon(
                             Icons.Default.ArrowBack,
                             "Volver",
-                            tint = Color(0xFF6B7280),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
                         )
                     }
 
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(12.dp))
 
                     Text(
                         text = "Personalizar burbuja",
-                        fontSize = 22.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1F2937),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
-                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 1.dp)
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp)
-                ) {
-                    Text(
-                        text = "Arrastra para cambiar el orden",
-                        fontSize = 15.sp,
-                        color = Color(0xFF6B7280),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
 
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    item {
+                        Text(
+                            text = "Cambia el orden de las acciones",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+
                     itemsIndexed(currentActions) { index, action ->
                         ActionReorderCard(
                             action = action,
@@ -220,8 +226,8 @@ private fun ActionReorderCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5E7EB)),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
             modifier = Modifier
@@ -250,37 +256,37 @@ private fun ActionReorderCard(
 
             Text(
                 text = action.label,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF1F2937),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
                     onClick = onMoveUp,
                     enabled = canMoveUp,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         Icons.Default.KeyboardArrowUp,
                         "Subir",
-                        tint = if (canMoveUp) Color(0xFF6B7280) else Color(0xFFE5E7EB),
-                        modifier = Modifier.size(24.dp),
+                        tint = if (canMoveUp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(32.dp),
                     )
                 }
                 IconButton(
                     onClick = onMoveDown,
                     enabled = canMoveDown,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         Icons.Default.KeyboardArrowDown,
                         "Bajar",
-                        tint = if (canMoveDown) Color(0xFF6B7280) else Color(0xFFE5E7EB),
-                        modifier = Modifier.size(24.dp),
+                        tint = if (canMoveDown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(32.dp),
                     )
                 }
             }

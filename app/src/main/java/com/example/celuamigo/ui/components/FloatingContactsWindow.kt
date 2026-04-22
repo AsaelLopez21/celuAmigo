@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,7 @@ class FloatingContactsWindow(
 
     fun show(
         contacts: List<Contact>,
+        favoriteIds: Set<String>,
         onCallNormal: (Contact) -> Unit,
         onCallWhatsApp: (Contact) -> Unit,
         onClose: () -> Unit,
@@ -72,11 +75,16 @@ class FloatingContactsWindow(
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(viewModelStoreOwner)
             setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                CeluamigoTheme {
+                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+                val darkTheme = prefs.getBoolean("dark_theme", false)
+                
+                CeluamigoTheme(darkTheme = darkTheme) {
                     ContactsFloatingUI(
                         contacts       = contacts,
+                        favoriteIds    = favoriteIds,
                         onCallNormal   = onCallNormal,
                         onCallWhatsApp = onCallWhatsApp,
                         onClose        = {
@@ -99,7 +107,12 @@ class FloatingContactsWindow(
     fun dismiss() {
         if (!isShowing) return
         try {
-            floatingView?.let { windowManager?.removeView(it) }
+            floatingView?.let { view ->
+                if (view.isAttachedToWindow) {
+                    windowManager?.removeViewImmediate(view)
+                }
+            }
+            floatingView = null
             isShowing = false
         } catch (e: Exception) {
             e.printStackTrace()
@@ -111,6 +124,7 @@ class FloatingContactsWindow(
 @Composable
 private fun ContactsFloatingUI(
     contacts: List<Contact>,
+    favoriteIds: Set<String>,
     onCallNormal: (Contact) -> Unit,
     onCallWhatsApp: (Contact) -> Unit,
     onClose: () -> Unit,
@@ -118,55 +132,62 @@ private fun ContactsFloatingUI(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
+            .background(Color.Black.copy(alpha = 0.6f))
             .clickable(onClick = onClose),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             modifier = Modifier
-                .width(340.dp)
-                .heightIn(max = 500.dp)
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.8f)
                 .clickable(enabled = false) { /* */ },
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 16.dp,
+            shadowElevation = 8.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxSize()) {
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(BluePrimary)
-                        .padding(16.dp),
+                        .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "Llamar a...",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = onClose) {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.size(40.dp)
+                    ) {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Cerrar",
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
 
                 // Lista de contactos
                 if (contacts.isEmpty()) {
                     EmptyState()
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(contacts) { contact ->
                             ContactItemLarge(
                                 contact        = contact,
+                                isFavorite     = favoriteIds.contains(contact.id),
                                 onCallNormal   = { onCallNormal(contact) },
                                 onCallWhatsApp = { onCallWhatsApp(contact) },
                             )
@@ -182,21 +203,23 @@ private fun ContactsFloatingUI(
 private fun EmptyState() {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(48.dp),
+            .fillMaxSize()
+            .padding(40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             Icons.Default.Person,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Color.Gray,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         )
         Spacer(Modifier.height(16.dp))
         Text(
             text = "No hay contactos",
-            fontSize = 20.sp,
-            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         )
     }
 }
@@ -204,88 +227,116 @@ private fun EmptyState() {
 @Composable
 private fun ContactItemLarge(
     contact: Contact,
+    isFavorite: Boolean,
     onCallNormal: () -> Unit,
     onCallWhatsApp: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            if (isFavorite) 2.dp else 1.5.dp,
+            if (isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
+        ),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 12.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(BluePrimary),
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 16.dp),
             ) {
-                Text(
-                    text = contact.name.firstOrNull()?.uppercase() ?: "?",
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = contact.name.firstOrNull()?.uppercase() ?: "?",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                Spacer(Modifier.width(16.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = contact.name,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (isFavorite) {
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                Icons.Default.Star,
+                                contentDescription = "Favorito",
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = contact.phoneNumber,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            Spacer(Modifier.width(16.dp))
+            // Botones de llamada
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(
+                    onClick = onCallNormal,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(64.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = "Llamada\nnormal",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp,
+                    )
+                }
 
-            Text(
-                text = contact.name,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black,
-            )
+                Button(
+                    onClick = onCallWhatsApp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(64.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = "Llamada \nWhatsApp",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
         }
-
-        // Botones de llamada
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Button(
-                onClick = onCallNormal,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(64.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FabPrimary,
-                ),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Text(
-                    text = "Llamada\nnormal",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 20.sp,
-                )
-            }
-
-            Button(
-                onClick = onCallWhatsApp,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(64.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = GreenSecondary,
-                ),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Text(
-                    text = "Llamar por\nWhatsApp",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 20.sp,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f))
     }
 }

@@ -1,6 +1,7 @@
 package com.example.celuamigo.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -9,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,13 @@ class WelcomeActivity : ComponentActivity() {
         }
 
         setContent {
-            CeluamigoTheme {
+            val prefs = remember { getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+            val systemTheme = isSystemInDarkTheme()
+            val darkTheme by remember { 
+                mutableStateOf(prefs.getBoolean("dark_theme", systemTheme)) 
+            }
+
+            CeluamigoTheme(darkTheme = darkTheme) {
                 WelcomeFlow()
             }
         }
@@ -77,7 +84,7 @@ class WelcomeActivity : ComponentActivity() {
 
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.background,
         ) {
             when (currentPage) {
                 0 -> PrivacyNoticePage(
@@ -148,7 +155,7 @@ private fun PrivacyNoticePage(
             Icons.Default.Lock,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Color(0xFF3B82F6),
+            tint = MaterialTheme.colorScheme.primary,
         )
 
         Spacer(Modifier.height(24.dp))
@@ -157,7 +164,7 @@ private fun PrivacyNoticePage(
             text = "Aviso de Privacidad",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF1F2937),
+            color = MaterialTheme.colorScheme.onBackground,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -165,7 +172,7 @@ private fun PrivacyNoticePage(
         Text(
             text = "Celuamigo",
             fontSize = 16.sp,
-            color = Color(0xFF6B7280),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -175,7 +182,8 @@ private fun PrivacyNoticePage(
                 .fillMaxWidth()
                 .weight(1f),
             shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5E7EB)),
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+            color = MaterialTheme.colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -214,7 +222,7 @@ private fun PrivacyNoticePage(
                 .fillMaxWidth()
                 .height(56.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF3B82F6)
+                containerColor = MaterialTheme.colorScheme.primary
             ),
             shape = RoundedCornerShape(12.dp),
         ) {
@@ -239,13 +247,13 @@ private fun PrivacySection(
             text = title,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF1F2937),
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = content,
             fontSize = 15.sp,
-            color = Color(0xFF374151),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 22.sp,
         )
     }
@@ -267,7 +275,7 @@ private fun FirstStepsPage(
             Icons.Default.Lightbulb,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Color(0xFFF59E0B),
+            tint = MaterialTheme.colorScheme.tertiary,
         )
 
         Spacer(Modifier.height(24.dp))
@@ -276,7 +284,7 @@ private fun FirstStepsPage(
             text = "Primeros Pasos",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF1F2937),
+            color = MaterialTheme.colorScheme.onBackground,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -284,7 +292,7 @@ private fun FirstStepsPage(
         Text(
             text = "Cómo usar Celuamigo",
             fontSize = 16.sp,
-            color = Color(0xFF6B7280),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -323,7 +331,7 @@ private fun FirstStepsPage(
                 .fillMaxWidth()
                 .height(56.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF3B82F6)
+                containerColor = MaterialTheme.colorScheme.primary
             ),
             shape = RoundedCornerShape(12.dp),
         ) {
@@ -347,8 +355,8 @@ private fun FirstStepCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5E7EB)),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
             modifier = Modifier
@@ -360,7 +368,7 @@ private fun FirstStepCard(
                 modifier = Modifier
                     .size(40.dp)
                     .background(
-                        color = Color(0xFF3B82F6).copy(alpha = 0.15f),
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(8.dp)
                     ),
                 contentAlignment = Alignment.Center,
@@ -369,7 +377,7 @@ private fun FirstStepCard(
                     text = number.toString(),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF3B82F6),
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -380,13 +388,13 @@ private fun FirstStepCard(
                     text = title,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1F2937),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = description,
                     fontSize = 15.sp,
-                    color = Color(0xFF6B7280),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp,
                 )
             }
@@ -411,7 +419,7 @@ private fun RequestPermissionsPage(
             Icons.Default.Security,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Color(0xFF3B82F6),
+            tint = MaterialTheme.colorScheme.primary,
         )
 
         Spacer(Modifier.height(24.dp))
@@ -420,7 +428,7 @@ private fun RequestPermissionsPage(
             text = "Permisos Necesarios",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF1F2937),
+            color = MaterialTheme.colorScheme.onBackground,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -428,7 +436,7 @@ private fun RequestPermissionsPage(
         Text(
             text = "Toca el botón para dar permisos",
             fontSize = 16.sp,
-            color = Color(0xFF6B7280),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -460,7 +468,7 @@ private fun RequestPermissionsPage(
                 .fillMaxWidth()
                 .height(56.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF3B82F6)
+                containerColor = MaterialTheme.colorScheme.primary
             ),
             shape = RoundedCornerShape(12.dp),
         ) {
@@ -480,7 +488,7 @@ private fun RequestPermissionsPage(
             Text(
                 text = "Continuar",
                 fontSize = 16.sp,
-                color = Color(0xFF6B7280),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -497,7 +505,8 @@ private fun PermissionCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5E7EB)),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surface
     ) {
         Row(
             modifier = Modifier
@@ -509,7 +518,7 @@ private fun PermissionCard(
                 modifier = Modifier
                     .size(48.dp)
                     .background(
-                        color = Color(0xFF3B82F6).copy(alpha = 0.15f),
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(10.dp)
                     ),
                 contentAlignment = Alignment.Center,
@@ -518,7 +527,7 @@ private fun PermissionCard(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(26.dp),
-                    tint = Color(0xFF3B82F6),
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -529,13 +538,13 @@ private fun PermissionCard(
                     text = title,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1F2937),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = description,
                     fontSize = 15.sp,
-                    color = Color(0xFF6B7280),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp,
                 )
             }
@@ -558,7 +567,7 @@ private fun OverlayPermissionPage(
             Icons.Default.Widgets,
             contentDescription = null,
             modifier = Modifier.size(80.dp),
-            tint = Color(0xFFF59E0B),
+            tint = MaterialTheme.colorScheme.tertiary,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -567,7 +576,7 @@ private fun OverlayPermissionPage(
             text = "Último paso",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF1F2937),
+            color = MaterialTheme.colorScheme.onBackground,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -575,7 +584,7 @@ private fun OverlayPermissionPage(
         Text(
             text = "Permiso de ventana flotante",
             fontSize = 16.sp,
-            color = Color(0xFF6B7280),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -583,7 +592,7 @@ private fun OverlayPermissionPage(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            color = Color(0xFFFEF3C7),
+            color = MaterialTheme.colorScheme.tertiaryContainer,
         ) {
             Column(
                 modifier = Modifier.padding(20.dp)
@@ -591,32 +600,32 @@ private fun OverlayPermissionPage(
                 Text(
                     text = "Necesitamos que permitas que Celuamigo se muestre sobre otras aplicaciones.",
                     fontSize = 16.sp,
-                    color = Color(0xFF1F2937),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
                     lineHeight = 24.sp,
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = "1. Toca el botón de abajo",
                     fontSize = 15.sp,
-                    color = Color(0xFF374151),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "2. Busca 'Celuamigo' en la lista",
                     fontSize = 15.sp,
-                    color = Color(0xFF374151),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "3. Activa el interruptor",
                     fontSize = 15.sp,
-                    color = Color(0xFF374151),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "4. Regresa aquí",
                     fontSize = 15.sp,
-                    color = Color(0xFF374151),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
                 )
             }
         }
@@ -629,7 +638,7 @@ private fun OverlayPermissionPage(
                 .fillMaxWidth()
                 .height(56.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFF59E0B)
+                containerColor = MaterialTheme.colorScheme.tertiary
             ),
             shape = RoundedCornerShape(12.dp),
         ) {

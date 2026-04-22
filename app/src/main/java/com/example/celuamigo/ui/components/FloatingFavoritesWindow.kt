@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,13 +73,26 @@ class FloatingFavoritesWindow(
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(viewModelStoreOwner)
             setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                CeluamigoTheme {
+                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+                val darkTheme = prefs.getBoolean("dark_theme", false)
+                
+                var currentFavorites by remember { mutableStateOf(favoriteIds) }
+
+                CeluamigoTheme(darkTheme = darkTheme) {
                     FavoritesUI(
                         allContacts      = allContacts,
-                        favoriteIds      = favoriteIds,
-                        onToggleFavorite = onToggleFavorite,
+                        favoriteIds      = currentFavorites,
+                        onToggleFavorite = { contact ->
+                            onToggleFavorite(contact)
+                            currentFavorites = if (currentFavorites.contains(contact.id)) {
+                                currentFavorites - contact.id
+                            } else {
+                                currentFavorites + contact.id
+                            }
+                        },
                         onBack           = {
                             dismiss()
                             onBack()
@@ -99,7 +113,12 @@ class FloatingFavoritesWindow(
     fun dismiss() {
         if (!isShowing) return
         try {
-            floatingView?.let { windowManager?.removeView(it) }
+            floatingView?.let { view ->
+                if (view.isAttachedToWindow) {
+                    windowManager?.removeViewImmediate(view)
+                }
+            }
+            floatingView = null
             isShowing = false
         } catch (e: Exception) {
             e.printStackTrace()
@@ -127,14 +146,14 @@ private fun FavoritesUI(
                 .fillMaxHeight(0.8f)
                 .clickable(enabled = false) { },
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(16.dp),
+                        .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
@@ -144,22 +163,22 @@ private fun FavoritesUI(
                         Icon(
                             Icons.Default.ArrowBack,
                             "Volver",
-                            tint = Color(0xFF6B7280),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
                         )
                     }
 
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(12.dp))
 
                     Text(
                         text = "Contactos favoritos",
-                        fontSize = 22.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1F2937),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
-                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 1.dp)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
 
                 if (allContacts.isEmpty()) {
                     EmptyContactsState()
@@ -167,7 +186,7 @@ private fun FavoritesUI(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(allContacts) { contact ->
                             FavoriteContactCard(
@@ -196,14 +215,14 @@ private fun EmptyContactsState() {
             Icons.Default.Person,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Color(0xFFD1D5DB),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         )
         Spacer(Modifier.height(16.dp))
         Text(
             text = "No hay contactos",
             fontSize = 18.sp,
             fontWeight = FontWeight.Medium,
-            color = Color(0xFF6B7280),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         )
     }
 }
@@ -217,8 +236,11 @@ private fun FavoriteContactCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFE5E7EB)),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            if (isFavorite) 2.dp else 1.5.dp,
+            if (isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
+        ),
     ) {
         Row(
             modifier = Modifier
@@ -228,15 +250,15 @@ private fun FavoriteContactCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(56.dp)
                     .clip(CircleShape)
-                    .background(BluePrimary.copy(alpha = 0.15f)),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = contact.name.firstOrNull()?.uppercase() ?: "?",
-                    color = BluePrimary,
-                    fontSize = 20.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -246,15 +268,15 @@ private fun FavoriteContactCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = contact.name,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1F2937),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = contact.phoneNumber,
-                    fontSize = 14.sp,
-                    color = Color(0xFF6B7280),
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -265,8 +287,8 @@ private fun FavoriteContactCard(
                 Icon(
                     imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                     contentDescription = if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
-                    tint = if (isFavorite) Color(0xFFFBBF24) else Color(0xFFD1D5DB),
-                    modifier = Modifier.size(28.dp),
+                    tint = if (isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(32.dp),
                 )
             }
         }

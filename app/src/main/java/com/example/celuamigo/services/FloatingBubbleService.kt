@@ -17,10 +17,13 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -38,7 +41,7 @@ import com.example.celuamigo.MainActivity
 import com.example.celuamigo.R
 import com.example.celuamigo.helpers.CallHelper
 import com.example.celuamigo.helpers.ContactsHelper
-import com.example.celuamigo.helpers.DiagnosticsHelper
+import com.example.celuamigo.utils.DiagnosticsHelper
 import com.example.celuamigo.helpers.SystemSettingsHelper
 import com.example.celuamigo.helpers.PreferencesHelper
 import com.example.celuamigo.model.AppSettingItem
@@ -74,6 +77,7 @@ class FloatingBubbleService : Service(),
     private var dragInitialY = 0
 
     private var contactsWindow: FloatingContactsWindow? = null
+    private var dialerWindow: FloatingDialerWindow? = null
     private var messagesWindow: FloatingMessagesWindow? = null
     private var messageComposerWindow: FloatingMessageComposerWindow? = null
     private var diagnosticsWindow: FloatingDiagnosticsWindow? = null
@@ -82,6 +86,8 @@ class FloatingBubbleService : Service(),
     private var favoritesWindow: FloatingFavoritesWindow? = null
     private var customizeBubbleWindow: FloatingCustomizeBubbleWindow? = null
     private var helpWindow: FloatingHelpWindow? = null
+
+    private val _bubbleOrder = mutableStateOf<List<String>>(emptyList())
 
     private val audioPermissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -106,7 +112,14 @@ class FloatingBubbleService : Service(),
 
         AudioRecorder.initialize(this)
 
-        savedStateRegistryController.performRestore(null)
+        _bubbleOrder.value = PreferencesHelper.getBubbleActionOrder(this)
+
+
+        try {
+            savedStateRegistryController.performRestore(null)
+        } catch (e: IllegalStateException) {
+        }
+
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
         startForegroundWithNotification()
@@ -124,17 +137,54 @@ class FloatingBubbleService : Service(),
 
     override fun onDestroy() {
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        _viewModelStore.clear()
+        
         try {
             unregisterReceiver(audioPermissionReceiver)
         } catch (e: Exception) {
             e.printStackTrace()
         }
+        
+        dismissActiveWindow()
+        
         try {
             containerView?.let { windowManager?.removeView(it) }
         } catch (e: Exception) {
             e.printStackTrace()
         }
         super.onDestroy()
+    }
+
+    private fun dismissActiveWindow() {
+        contactsWindow?.dismiss()
+        contactsWindow = null
+
+        dialerWindow?.dismiss()
+        dialerWindow = null
+        
+        messagesWindow?.dismiss()
+        messagesWindow = null
+        
+        messageComposerWindow?.dismiss()
+        messageComposerWindow = null
+        
+        diagnosticsWindow?.dismiss()
+        diagnosticsWindow = null
+        
+        diagnosticDetailWindow?.dismiss()
+        diagnosticDetailWindow = null
+        
+        settingsWindow?.dismiss()
+        settingsWindow = null
+        
+        favoritesWindow?.dismiss()
+        favoritesWindow = null
+        
+        customizeBubbleWindow?.dismiss()
+        customizeBubbleWindow = null
+        
+        helpWindow?.dismiss()
+        helpWindow = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -199,14 +249,20 @@ class FloatingBubbleService : Service(),
         }
 
         val composeView = ComposeView(this).apply {
-            setViewTreeLifecycleOwner(this@FloatingBubbleService)
-            setViewTreeViewModelStoreOwner(this@FloatingBubbleService)
-            setViewTreeSavedStateRegistryOwner(this@FloatingBubbleService)
-
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
-                CeluamigoTheme {
+                val prefs = remember { getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+                val systemTheme = isSystemInDarkTheme()
+                val darkTheme by remember { 
+                    mutableStateOf(prefs.getBoolean("dark_theme", systemTheme)) 
+                }
+                
+                val orderIds by _bubbleOrder
+
+                CeluamigoTheme(darkTheme = darkTheme) {
                     FloatingBubble(
-                        onAction = { id -> handleAction(id) }
+                        onAction = { id -> handleAction(id) },
+                        orderIds = orderIds
                     )
                 }
             }
@@ -226,6 +282,7 @@ class FloatingBubbleService : Service(),
     private fun handleAction(id: String) {
         when (id) {
             "call"     -> onCallRequested()
+            "dial"     -> onDialRequested()
             "messages" -> onMessagesRequested()
             "settings" -> onSettingsRequested()
             "fix"      -> onFixRequested()
@@ -241,7 +298,13 @@ class FloatingBubbleService : Service(),
             return
         }
 
-        val contacts = ContactsHelper.getAllContacts(this)
+        dismissActiveWindow()
+
+        val favoriteIds = PreferencesHelper.getFavoriteContactIds(this)
+        val contacts = ContactsHelper.getAllContacts(this).sortedWith(
+            compareByDescending<Contact> { favoriteIds.contains(it.id) }
+                .thenBy { it.name.lowercase() }
+        )
 
         contactsWindow = FloatingContactsWindow(
             context                  = this,
@@ -252,25 +315,44 @@ class FloatingBubbleService : Service(),
 
         contactsWindow?.show(
             contacts       = contacts,
-            onCallNormal   = { contact -> makeNormalCall(contact) },
+            favoriteIds    = favoriteIds,
+            onCallNormal   = { contact -> makeNormalCall(contact.phoneNumber) },
             onCallWhatsApp = { contact -> makeWhatsAppCall(contact) },
             onClose        = { contactsWindow = null }
         )
     }
 
-    private fun makeNormalCall(contact: Contact) {
+    private fun onDialRequested() {
+        dismissActiveWindow()
+
+        dialerWindow = FloatingDialerWindow(
+            context                  = this,
+            lifecycleOwner           = this,
+            viewModelStoreOwner      = this,
+            savedStateRegistryOwner  = this,
+        )
+
+        dialerWindow?.show(
+            onDial = { number -> makeNormalCall(number) },
+            onClose = { dialerWindow = null }
+        )
+    }
+
+    private fun makeNormalCall(phoneNumber: String) {
         contactsWindow?.dismiss()
+        contactsWindow = null
+        dialerWindow?.dismiss()
+        dialerWindow = null
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
             == PackageManager.PERMISSION_GRANTED
         ) {
-            CallHelper.makePhoneCall(this, contact.phoneNumber)
+            CallHelper.makePhoneCall(this, phoneNumber)
         } else {
             val intent = Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 putExtra("REQUEST_CALL_PERMISSION", true)
-                putExtra("CONTACT_NAME", contact.name)
-                putExtra("CONTACT_NUMBER", contact.phoneNumber)
+                putExtra("CONTACT_NUMBER", phoneNumber)
             }
             startActivity(intent)
         }
@@ -278,6 +360,7 @@ class FloatingBubbleService : Service(),
 
     private fun makeWhatsAppCall(contact: Contact) {
         contactsWindow?.dismiss()
+        contactsWindow = null
         CallHelper.makeWhatsAppCall(this, contact.phoneNumber)
     }
 
@@ -289,7 +372,13 @@ class FloatingBubbleService : Service(),
             return
         }
 
-        val contacts = ContactsHelper.getAllContacts(this)
+        dismissActiveWindow()
+
+        val favoriteIds = PreferencesHelper.getFavoriteContactIds(this)
+        val contacts = ContactsHelper.getAllContacts(this).sortedWith(
+            compareByDescending<Contact> { favoriteIds.contains(it.id) }
+                .thenBy { it.name.lowercase() }
+        )
 
         messagesWindow = FloatingMessagesWindow(
             context                  = this,
@@ -300,8 +389,10 @@ class FloatingBubbleService : Service(),
 
         messagesWindow?.show(
             contacts      = contacts,
+            favoriteIds   = favoriteIds,
             onSendMessage = { contact, messageType ->
                 messagesWindow?.dismiss()
+                messagesWindow = null
 
                 if (messageType == MessageType.AUDIO) {
                     checkAudioPermissionAndOpen(contact, messageType)
@@ -331,6 +422,8 @@ class FloatingBubbleService : Service(),
     }
 
     private fun openMessageComposer(contact: Contact, messageType: MessageType) {
+        dismissActiveWindow()
+        
         messageComposerWindow = FloatingMessageComposerWindow(
             context                  = this,
             lifecycleOwner           = this,
@@ -343,6 +436,7 @@ class FloatingBubbleService : Service(),
             messageType = messageType,
             onSend      = { message, channel ->
                 messageComposerWindow?.dismiss()
+                messageComposerWindow = null
                 handleSendMessage(contact, message, messageType, channel)
             },
             onClose = { messageComposerWindow = null }
@@ -386,6 +480,8 @@ class FloatingBubbleService : Service(),
     }
 
     private fun onSettingsRequested() {
+        dismissActiveWindow()
+        
         val appSettings = buildAppSettings()
         val systemSettings = buildSystemSettings()
         
@@ -475,8 +571,6 @@ class FloatingBubbleService : Service(),
     }
 
     private fun handleAppSetting(setting: AppSettingItem) {
-        settingsWindow?.dismiss()
-        
         when (setting.id) {
             "favorites" -> openFavoritesManager()
             "customize_bubble" -> openBubbleCustomization()
@@ -485,7 +579,7 @@ class FloatingBubbleService : Service(),
     }
 
     private fun handleSystemSetting(setting: SystemSettingItem) {
-        settingsWindow?.dismiss()
+        dismissActiveWindow()
         
         when (setting.action) {
             "sound" -> SystemSettingsHelper.openSoundSettings(this)
@@ -497,6 +591,8 @@ class FloatingBubbleService : Service(),
     }
 
     private fun openFavoritesManager() {
+        dismissActiveWindow()
+        
         val allContacts = ContactsHelper.getAllContacts(this)
         val favoriteIds = PreferencesHelper.getFavoriteContactIds(this)
         
@@ -521,7 +617,15 @@ class FloatingBubbleService : Service(),
     }
 
     private fun openBubbleCustomization() {
-        val currentActions = buildBubbleActions()
+        dismissActiveWindow()
+        
+        val currentActions = buildBubbleActions(
+            primary = BluePrimary,
+            secondary = GreenSecondary,
+            tertiary = StatusWarning,
+            surfaceVariant = Color(0xFFE5E7EB),
+            orderIds = _bubbleOrder.value
+        )
         
         customizeBubbleWindow = FloatingCustomizeBubbleWindow(
             context                  = this,
@@ -535,6 +639,7 @@ class FloatingBubbleService : Service(),
             onReorder = { newOrder ->
                 val orderIds = newOrder.map { it.id }
                 PreferencesHelper.saveBubbleActionOrder(this, orderIds)
+                _bubbleOrder.value = orderIds
             },
             onBack = {
                 customizeBubbleWindow = null
@@ -544,6 +649,8 @@ class FloatingBubbleService : Service(),
     }
 
     private fun openHelp() {
+        dismissActiveWindow()
+        
         val topics = buildHelpTopics()
         
         helpWindow = FloatingHelpWindow(
@@ -634,6 +741,8 @@ class FloatingBubbleService : Service(),
     }
 
     private fun onFixRequested() {
+        dismissActiveWindow()
+        
         val categories = buildDiagnosticCategories()
         
         diagnosticsWindow = FloatingDiagnosticsWindow(
@@ -647,6 +756,7 @@ class FloatingBubbleService : Service(),
             categories      = categories,
             onCategoryClick = { category ->
                 diagnosticsWindow?.dismiss()
+                diagnosticsWindow = null
                 runDiagnosticsForCategory(category)
             },
             onClose = { 
@@ -701,7 +811,7 @@ class FloatingBubbleService : Service(),
                 "Modo avión" to DiagnosticsHelper.checkAirplaneMode(this),
                 "Tarjeta SIM" to DiagnosticsHelper.checkSimCard(this),
                 "Señal de red" to DiagnosticsHelper.checkNetworkSignal(this),
-                "Saldo disponible" to DiagnosticsHelper.checkBalance(),
+                "Saldo disponible" to DiagnosticsHelper.checkBalance(this),
             )
             "messages" -> listOf(
                 "WhatsApp instalado" to DiagnosticsHelper.checkWhatsAppInstalled(this),
@@ -709,10 +819,10 @@ class FloatingBubbleService : Service(),
             )
             "sound" -> listOf(
                 "Volumen del timbre" to DiagnosticsHelper.checkRingerVolume(this),
-                "Modo No Molestar" to DiagnosticsHelper.checkDoNotDisturb(),
+                "Modo No Molestar" to DiagnosticsHelper.checkDoNotDisturb(this),
             )
             "balance" -> listOf(
-                "Cómo verificar saldo" to DiagnosticsHelper.checkBalance(),
+                "Cómo verificar saldo" to DiagnosticsHelper.checkBalance(this),
             )
             "network" -> listOf(
                 "Modo avión" to DiagnosticsHelper.checkAirplaneMode(this),

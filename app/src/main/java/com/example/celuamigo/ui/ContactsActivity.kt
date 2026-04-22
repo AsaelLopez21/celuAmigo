@@ -1,5 +1,6 @@
 package com.example.celuamigo.ui
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,8 +32,6 @@ import com.example.celuamigo.helpers.CallHelper
 import com.example.celuamigo.helpers.ContactsHelper
 import com.example.celuamigo.models.Contact
 import com.example.celuamigo.ui.theme.CeluamigoTheme
-import com.example.celuamigo.ui.theme.BluePrimary
-import com.example.celuamigo.ui.theme.GreenSecondary
 
 
 class ContactsActivity : ComponentActivity() {
@@ -64,7 +64,13 @@ class ContactsActivity : ComponentActivity() {
         checkPermissions()
 
         setContent {
-            CeluamigoTheme {
+            val prefs = remember { getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+            val systemTheme = isSystemInDarkTheme()
+            val darkTheme by remember { 
+                mutableStateOf(prefs.getBoolean("dark_theme", systemTheme)) 
+            }
+
+            CeluamigoTheme(darkTheme = darkTheme) {
                 ContactsScreen(
                     contacts       = contacts,
                     hasPermission  = hasPermission,
@@ -159,9 +165,9 @@ fun ContactsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
                 )
             )
         }
@@ -170,6 +176,7 @@ fun ContactsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             when {
                 !hasPermission -> {
@@ -199,18 +206,20 @@ private fun PermissionNeeded(onRequestPermission: () -> Unit) {
             imageVector = Icons.Default.Person,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = BluePrimary,
+            tint = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(16.dp))
         Text(
             text = "Permiso necesario",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Necesitamos acceso a tus contactos para mostrarte la lista y poder llamar.",
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
         Button(onClick = onRequestPermission) {
@@ -232,13 +241,13 @@ private fun EmptyContactsView() {
             imageVector = Icons.Default.Person,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = Color.Gray,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         )
         Spacer(Modifier.height(16.dp))
         Text(
             text = "No hay contactos",
             style = MaterialTheme.typography.titleLarge,
-            color = Color.Gray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         )
     }
 }
@@ -277,12 +286,12 @@ private fun ContactItem(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(BluePrimary),
+                .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = contact.name.firstOrNull()?.uppercase() ?: "?",
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onPrimary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -297,11 +306,12 @@ private fun ContactItem(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = contact.phoneNumber,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
         }
@@ -309,10 +319,10 @@ private fun ContactItem(
         Icon(
             imageVector = Icons.Default.Call,
             contentDescription = "Llamar",
-            tint = GreenSecondary,
+            tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.size(24.dp),
         )
     }
 
-    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
 }

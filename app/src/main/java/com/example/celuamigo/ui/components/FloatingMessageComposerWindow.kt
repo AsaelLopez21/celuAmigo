@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -86,9 +87,13 @@ class FloatingMessageComposerWindow(
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(viewModelStoreOwner)
             setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                CeluamigoTheme {
+                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
+                val darkTheme = prefs.getBoolean("dark_theme", false)
+
+                CeluamigoTheme(darkTheme = darkTheme) {
                     MessageComposerUI(
                         contact     = contact,
                         messageType = messageType,
@@ -113,7 +118,12 @@ class FloatingMessageComposerWindow(
     fun dismiss() {
         if (!isShowing) return
         try {
-            floatingView?.let { windowManager?.removeView(it) }
+            floatingView?.let { view ->
+                if (view.isAttachedToWindow) {
+                    windowManager?.removeViewImmediate(view)
+                }
+            }
+            floatingView = null
             isShowing = false
         } catch (e: Exception) {
             e.printStackTrace()
@@ -145,75 +155,209 @@ private fun MessageComposerUI(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
+            .background(Color.Black.copy(alpha = 0.6f))
             .clickable(onClick = onClose),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.9f)
-                .fillMaxHeight(0.85f)  
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.85f)
                 .clickable(enabled = false) { },
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 16.dp,
+            shadowElevation = 8.dp,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())  
+                    .verticalScroll(rememberScrollState())
             ) {
-
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(if (messageType == MessageType.TEXT) BluePrimary else Color(0xFFF59E0B))
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.3f)),
-                        contentAlignment = Alignment.Center,
+                    Text(
+                        text = if (messageType == MessageType.TEXT) "Enviar mensaje" else "Grabar audio",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.size(40.dp)
                     ) {
-                        Text(
-                            text = contact.name.firstOrNull()?.uppercase() ?: "?",
-                            color = Color.White,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Cerrar",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
                         )
                     }
-
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = contact.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = if (messageType == MessageType.TEXT) "Escribir mensaje" else "Grabar audio",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.9f),
-                    )
                 }
 
-                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // Contact Info Card
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = contact.name.firstOrNull()?.uppercase() ?: "?",
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                Text(
+                                    text = contact.name,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Para: ${contact.phoneNumber}",
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(20.dp))
+
+                    when (messageType) {
+                        MessageType.TEXT -> {
+                            OutlinedTextField(
+                                value = messageText,
+                                onValueChange = { messageText = it },
+                                placeholder = { Text("Escribe tu mensaje aquí...", fontSize = 18.sp) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp),
+                                textStyle = LocalTextStyle.current.copy(fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface),
+                                shape = RoundedCornerShape(12.dp),
+                                maxLines = 6,
+                                keyboardOptions = KeyboardOptions(
+                                    imeAction = ImeAction.None,
+                                    keyboardType = KeyboardType.Text,
+                                    capitalization = KeyboardCapitalization.Sentences,
+                                ),
+                            )
+                        }
+
+                        MessageType.AUDIO -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .background(
+                                            if (isRecording) MaterialTheme.colorScheme.error.copy(alpha = 0.1f) 
+                                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Mic,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(48.dp),
+                                        tint = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Text(
+                                    text = if (isRecording) "Grabando..."
+                                    else if (recordedFile != null) "Audio listo para enviar"
+                                    else "Pulsa el botón para grabar",
+                                    fontSize = 18.sp,
+                                    color = when {
+                                        isRecording -> MaterialTheme.colorScheme.error
+                                        recordedFile != null -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                Button(
+                                    onClick = {
+                                        if (isRecording) {
+                                            val file = AudioRecorder.stopRecording()
+                                            recordedFile = file
+                                            isRecording = false
+                                        } else {
+                                            val hasPermission = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.RECORD_AUDIO
+                                            ) == PackageManager.PERMISSION_GRANTED
+
+                                            if (!hasPermission) {
+                                                Toast.makeText(context, "Sin permiso de micrófono", Toast.LENGTH_LONG).show()
+                                                return@Button
+                                            }
+
+                                            val success = AudioRecorder.startRecording()
+                                            if (success) {
+                                                isRecording = true
+                                                recordedFile = null
+                                            } else {
+                                                Toast.makeText(context, "No se pudo iniciar la grabación", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.height(56.dp).fillMaxWidth(0.6f)
+                                ) {
+                                    Icon(if (isRecording) Icons.Default.Stop else Icons.Default.Mic, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isRecording) "Detener" else "Grabar",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(24.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Button(
                             onClick = {
@@ -225,10 +369,13 @@ private fun MessageComposerUI(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(64.dp),  
-                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
+                                .height(64.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             shape = RoundedCornerShape(12.dp),
-                            enabled = if (messageType == MessageType.TEXT) messageText.isNotEmpty() else recordedFile != null,  
+                            enabled = if (messageType == MessageType.TEXT) messageText.isNotEmpty() else recordedFile != null,
                         ) {
                             Text(
                                 text = "Enviar\nSMS",
@@ -249,10 +396,13 @@ private fun MessageComposerUI(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(64.dp),  
-                            colors = ButtonDefaults.buttonColors(containerColor = GreenSecondary),
+                                .height(64.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                                contentColor = MaterialTheme.colorScheme.onSecondary
+                            ),
                             shape = RoundedCornerShape(12.dp),
-                            enabled = if (messageType == MessageType.TEXT) messageText.isNotEmpty() else recordedFile != null,  
+                            enabled = if (messageType == MessageType.TEXT) messageText.isNotEmpty() else recordedFile != null,
                         ) {
                             Text(
                                 text = "Enviar\nWhatsApp",
@@ -266,137 +416,24 @@ private fun MessageComposerUI(
 
                     Spacer(Modifier.height(16.dp))
 
-// Boton cancelar
-                    Button(
-                        onClick = onClose,  
+                    OutlinedButton(
+                        onClick = onClose,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp),  
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Gray.copy(alpha = 0.3f),
-                            contentColor = Color.White,
-                        ),
+                            .height(56.dp),
                         shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                     ) {
                         Text(
-                            text = "✖ Cancelar",
-                            fontSize = 18.sp,
+                            text = "Cancelar",
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    when (messageType) {
-                        MessageType.TEXT -> {
-                            OutlinedTextField(
-                                value = messageText,
-                                onValueChange = { messageText = it },
-                                label = { Text("Escribe aquí", fontSize = 18.sp) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(180.dp),
-                                textStyle = LocalTextStyle.current.copy(fontSize = 20.sp),
-                                maxLines = 6,
-                                keyboardOptions = KeyboardOptions(
-                                    imeAction = ImeAction.None,
-                                    keyboardType = KeyboardType.Text,
-                                    capitalization = KeyboardCapitalization.Sentences,
-                                ),
-                            )
-                        }
-
-                        MessageType.AUDIO -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(180.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Mic,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = if (isRecording) Color.Red else Color.Gray,
-                                )
-                                Spacer(Modifier.height(16.dp))
-                                Text(
-                                    text = if (isRecording) "Grabando..."
-                                    else if (recordedFile != null) "Audio listo"
-                                    else "Toca para grabar",
-                                    fontSize = 20.sp,
-                                    color = when {
-                                        isRecording -> Color.Red
-                                        recordedFile != null -> GreenSecondary
-                                        else -> Color.Gray
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Spacer(Modifier.height(16.dp))
-                                Button(
-                                    onClick = {
-                                        if (isRecording) {
-                                            val file = AudioRecorder.stopRecording()
-                                            recordedFile = file
-                                            isRecording = false
-                                            if (file == null) {
-                                                Toast.makeText(context, "Error al guardar", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                Toast.makeText(context, "Audio listo", Toast.LENGTH_SHORT).show()
-                                            }
-                                        } else {
-                                            val hasPermission = ContextCompat.checkSelfPermission(
-                                                context,
-                                                Manifest.permission.RECORD_AUDIO
-                                            ) == PackageManager.PERMISSION_GRANTED
-
-                                            android.util.Log.d("MessageComposer", "¿Tiene permiso RECORD_AUDIO? $hasPermission")
-
-                                            if (!hasPermission) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Sin permiso de micrófono. Cierra y vuelve a intentar.",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                                onClose()
-                                                return@Button
-                                            }
-
-                                            val success = AudioRecorder.startRecording()
-                                            android.util.Log.d("MessageComposer", "¿Grabación iniciada? $success")
-
-                                            if (success) {
-                                                isRecording = true
-                                                recordedFile = null
-                                                Toast.makeText(context, "Grabando...", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                Toast.makeText(
-                                                    context,
-                                                    "No se pudo acceder al micrófono.\n\n" +
-                                                            "Cierra otras apps que puedan estar usándolo (WhatsApp, Grabadora, etc.)",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            }
-                                        }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isRecording) Color.Red else GreenSecondary
-                                    ),
-                                ) {
-                                    Text(
-                                        text = if (isRecording) "Detener" else "Grabar",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     Spacer(Modifier.height(24.dp))
-
                 }
-
-                Spacer(Modifier.height(24.dp))
             }
         }
     }

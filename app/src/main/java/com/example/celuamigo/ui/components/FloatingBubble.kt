@@ -23,46 +23,72 @@ import com.example.celuamigo.R
 import com.example.celuamigo.models.BubbleAction
 import com.example.celuamigo.ui.theme.*
 
+fun buildBubbleActions(
+    primary: Color,
+    secondary: Color,
+    tertiary: Color,
+    surfaceVariant: Color,
+    orderIds: List<String> = emptyList()
+): List<BubbleAction> {
+    val actions = listOf(
+        BubbleAction(
+            id    = "call",
+            icon  = Icons.Default.Call,
+            label = "Llamar",
+            color = primary,
+        ),
+        BubbleAction(
+            id    = "dial",
+            icon  = Icons.Default.Dialpad,
+            label = "Marcar número",
+            color = primary,
+        ),
+        BubbleAction(
+            id    = "messages",
+            icon  = Icons.AutoMirrored.Filled.Message,
+            label = "Mensajes",
+            color = primary,
+        ),
+        BubbleAction(
+            id    = "settings",
+            icon  = Icons.Default.Settings,
+            label = "Ajustes",
+            color = secondary,
+        ),
+        BubbleAction(
+            id    = "fix",
+            icon  = Icons.Default.Build,
+            label = "Resolver problema",
+            color = tertiary,
+        ),
+        BubbleAction(
+            id    = "close",
+            icon  = Icons.Default.Close,
+            label = "Cerrar",
+            color = surfaceVariant,
+        ),
+    )
 
-fun buildBubbleActions(): List<BubbleAction> = listOf(
-    BubbleAction(
-        id    = "call",
-        icon  = Icons.Default.Call,
-        label = "Llamar",
-        color = FabPrimary,
-    ),
-    BubbleAction(
-        id    = "messages",
-        icon  = Icons.AutoMirrored.Filled.Message,
-        label = "Mensajes",
-        color = FabPrimary,
-    ),
-    BubbleAction(
-        id    = "settings",
-        icon  = Icons.Default.Settings,
-        label = "Ajustes",
-        color = FabSecondary,
-    ),
-    BubbleAction(
-        id    = "fix",
-        icon  = Icons.Default.Build,
-        label = "Resolver problema",
-        color = StatusWarning,
-    ),
-    BubbleAction(
-        id    = "close",
-        icon  = Icons.Default.Close,
-        label = "Cerrar",
-        color = FabCancel,
-    ),
-)
-//burbuja principal
+    if (orderIds.isEmpty()) return actions
+
+    return actions.sortedBy { action ->
+        val index = orderIds.indexOf(action.id)
+        if (index != -1) index else Int.MAX_VALUE
+    }
+}
 
 @Composable
 fun FloatingBubble(
-    actions: List<BubbleAction> = buildBubbleActions(),
     onAction: (String) -> Unit,
+    orderIds: List<String> = emptyList(),
 ) {
+    val actions = buildBubbleActions(
+        primary = MaterialTheme.colorScheme.primary,
+        secondary = MaterialTheme.colorScheme.secondary,
+        tertiary = MaterialTheme.colorScheme.tertiary,
+        surfaceVariant = MaterialTheme.colorScheme.surfaceVariant,
+        orderIds = orderIds
+    )
     var isExpanded by remember { mutableStateOf(false) }
 
     Column(
@@ -91,7 +117,6 @@ fun FloatingBubble(
             }
         }
 
-    //logo
         Box(
             modifier = Modifier
                 .size(64.dp)
@@ -100,14 +125,19 @@ fun FloatingBubble(
                 .clip(CircleShape)          
         ) {
             if (isExpanded) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Cerrar menú",
-                    tint = Color.Red,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(12.dp)
-                )
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Cerrar menú",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    )
+                }
             } else {
                 Image(
                     painter = painterResource(id = R.drawable.logo),
@@ -119,10 +149,6 @@ fun FloatingBubble(
     }
 }
 
-
-
-// ── Mini-botón de acción ─────────────────────────────────────────────────────
-
 @Composable
 private fun BubbleActionButton(
     action: BubbleAction,
@@ -131,7 +157,7 @@ private fun BubbleActionButton(
     ExtendedFloatingActionButton(
         onClick          = onClick,
         containerColor   = action.color,
-        contentColor     = Color.White,
+        contentColor     = if (action.id == "close") MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
         elevation        = FloatingActionButtonDefaults.elevation(4.dp),
         icon = {
             Icon(
