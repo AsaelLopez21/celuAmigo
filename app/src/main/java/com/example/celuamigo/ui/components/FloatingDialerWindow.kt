@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
@@ -163,7 +165,7 @@ private fun DialerUI(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // display numeros
+                // mostrar  numeros
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -189,29 +191,34 @@ private fun DialerUI(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // botones numeros
-                val keys = listOf(
-                    listOf("1", "2", "3"),
-                    listOf("4", "5", "6"),
-                    listOf("7", "8", "9"),
-                    listOf("*", "0", "#")
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val keys = listOf(
+                        listOf("1", "2", "3"),
+                        listOf("4", "5", "6"),
+                        listOf("7", "8", "9"),
+                        listOf("*", "0", "#")
+                    )
 
-                keys.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        row.forEach { key ->
-                            DialKey(
-                                text = key,
-                                onClick = { if (phoneNumber.length < 15) phoneNumber += key }
-                            )
+                    keys.forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            row.forEach { key ->
+                                DialKey(
+                                    text = key,
+                                    subtext = if (key == "0") "+" else null,
+                                    onClick = { if (phoneNumber.length < 15) phoneNumber += key },
+                                    onLongClick = { 
+                                        if (key == "0" && phoneNumber.length < 15) phoneNumber += "+"
+                                    }
+                                )
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -245,23 +252,40 @@ private fun DialerUI(
 @Composable
 private fun DialKey(
     text: String,
-    onClick: () -> Unit
+    subtext: String? = null,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier
             .size(72.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onLongClick?.invoke() }
+                )
+            },
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
         shape = CircleShape
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
             Text(
                 text = text,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
+            if (subtext != null) {
+                Text(
+                    text = subtext,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
+                )
+            }
         }
     }
 }
@@ -277,7 +301,7 @@ private fun LargeCallButton(
         modifier = Modifier.size(72.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF4CAF50), // Green for call
+            containerColor = Color(0xFF4CAF50), // verde llamadas
             contentColor = Color.White,
             disabledContainerColor = Color(0xFF4CAF50).copy(alpha = 0.3f)
         ),

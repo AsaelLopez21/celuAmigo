@@ -1,7 +1,6 @@
 package com.example.celuamigo.utils
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -24,7 +23,9 @@ object DiagnosticsHelper {
         return if (isAirplaneModeOn) {
             DiagnosticResult.Error(
                 message = "El modo avión está activado",
-                solution = "Desliza desde arriba de la pantalla y toca el ícono de avión para desactivarlo"
+                solution = "El modo avión impide hacer llamadas y usar internet.",
+                actionLabel = "Desactivar modo avión",
+                actionIntent = Settings.ACTION_AIRPLANE_MODE_SETTINGS
             )
         } else {
             DiagnosticResult.OK("El modo avión está desactivado")
@@ -38,7 +39,9 @@ object DiagnosticsHelper {
             TelephonyManager.SIM_STATE_ABSENT -> {
                 DiagnosticResult.Error(
                     message = "No hay tarjeta SIM en el teléfono",
-                    solution = "Inserta tu tarjeta SIM en el teléfono. Si no sabes cómo, pide ayuda para abrir la ranura de la SIM"
+                    solution = "Inserta tu tarjeta SIM en el teléfono. Si no sabes cómo, pide ayuda para abrir la ranura de la SIM",
+                    actionLabel = "Configurar red móvil",
+                    actionIntent = Settings.ACTION_DATA_ROAMING_SETTINGS
                 )
             }
             TelephonyManager.SIM_STATE_NETWORK_LOCKED -> {
@@ -65,7 +68,9 @@ object DiagnosticsHelper {
             else -> {
                 DiagnosticResult.Warning(
                     message = "No se puede leer el estado de la SIM",
-                    solution = "Apaga y enciende el teléfono. Si continúa, saca y vuelve a insertar la tarjeta SIM"
+                    solution = "Apaga y enciende el teléfono. Si continúa, saca y vuelve a insertar la tarjeta SIM",
+                    actionLabel = "Configurar red móvil",
+                    actionIntent = Settings.ACTION_DATA_ROAMING_SETTINGS
                 )
             }
         }
@@ -83,21 +88,70 @@ object DiagnosticsHelper {
             TelephonyManager.SIM_STATE_ABSENT -> {
                 DiagnosticResult.Error(
                     message = "No hay tarjeta SIM en el teléfono",
-                    solution = "Inserta tu tarjeta SIM para tener señal de red"
+                    solution = "Inserta tu tarjeta SIM para tener señal de red",
+                    actionLabel = "Configurar Datos",
+                    actionIntent = Settings.ACTION_DATA_ROAMING_SETTINGS,
+                    secondaryActionLabel = "Ajustes de Red",
+                    secondaryActionIntent = Settings.ACTION_WIRELESS_SETTINGS
                 )
             }
             else -> {
                 DiagnosticResult.Warning(
                     message = "Problema con la tarjeta SIM",
-                    solution = "Verifica que tu SIM esté insertada correctamente y no esté bloqueada"
+                    solution = "Verifica que tu SIM esté insertada correctamente y no esté bloqueada",
+                    actionLabel = "Configurar Datos",
+                    actionIntent = Settings.ACTION_DATA_ROAMING_SETTINGS,
+                    secondaryActionLabel = "Ajustes de Red",
+                    secondaryActionIntent = Settings.ACTION_WIRELESS_SETTINGS
                 )
             }
         }
     }
 
     fun checkBalance(context: Context): DiagnosticResult {
+        val telephonyManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val operator = telephonyManager.networkOperatorName ?: "Desconocida"
+
+        val info = """
+            Compañía detectada: $operator
+            
+            OPERADORES PRINCIPALES
+            
+            Telcel
+            • Marcar *133# (Saldo en pantalla)
+            • Marcar *321 (Menú por llamada)
+            • SMS: Enviar SALDO al 333
+            
+            AT&T México
+            • Marcar *777# (Saldo rápido)
+            • Marcar *611 (Atención y saldo)
+            
+            Movistar México
+            • Marcar *72536 (Saldo en pantalla)
+            
+            Unefon
+            • Marcar *611 o *100
+            
+            OPERADORES VIRTUALES (OMV)
+            
+            Bait
+            • Marcar *777#
+            • SMS: Enviar SALDO al 52142
+            
+            Virgin Mobile
+            • Marcar *7625
+            
+            OXXO Cel / Newww
+            • Marcar *611 o consultar en su App
+            
+            Pillofon / FreedomPop
+            • Consultar directamente en su App
+        """.trimIndent()
+
         return DiagnosticResult.Info(
-            "Para verificar tu saldo, marca *133# y presiona llamar. Te aparecerá un mensaje con tu saldo disponible"
+            message = info,
+            actionLabel = "Abrir teclado",
+            actionIntent = "internal:dialer"
         )
     }
 
@@ -111,20 +165,26 @@ object DiagnosticsHelper {
             AudioManager.RINGER_MODE_SILENT -> {
                 DiagnosticResult.Error(
                     message = "El teléfono está en silencio",
-                    solution = "Presiona varias veces el botón de subir volumen (en el lado del teléfono) hasta que suba el volumen"
+                    solution = "El teléfono no sonará cuando te llamen.",
+                    actionLabel = "Subir volumen",
+                    actionIntent = Settings.ACTION_SOUND_SETTINGS
                 )
             }
             AudioManager.RINGER_MODE_VIBRATE -> {
                 DiagnosticResult.Warning(
-                    message = "El teléfono solo vibra, no suena",
-                    solution = "Presiona varias veces el botón de subir volumen (en el lado del teléfono) hasta que suene"
+                    message = "El teléfono solo vibra",
+                    solution = "El teléfono vibrará pero no sonará cuando te llamen.",
+                    actionLabel = "Activar sonido",
+                    actionIntent = Settings.ACTION_SOUND_SETTINGS
                 )
             }
             else -> {
                 if (ringerVolume == 0) {
                     DiagnosticResult.Warning(
                         message = "El volumen está al mínimo",
-                        solution = "Presiona varias veces el botón de subir volumen (en el lado del teléfono)"
+                        solution = "Es posible que no escuches cuando te llamen.",
+                        actionLabel = "Subir volumen",
+                        actionIntent = Settings.ACTION_SOUND_SETTINGS
                     )
                 } else {
                     DiagnosticResult.OK("El volumen del timbre está en $ringerVolume de $maxVolume")
@@ -135,8 +195,9 @@ object DiagnosticsHelper {
 
     fun checkDoNotDisturb(context: Context): DiagnosticResult {
         return DiagnosticResult.Info(
-            "Si no te suenan las llamadas, verifica que no tengas activado 'No Molestar'. " +
-                    "Desliza desde arriba de la pantalla y busca el ícono de luna o campana tachada"
+            message = "Si no te suenan las llamadas, verifica que no tengas activado 'No Molestar'.",
+            actionLabel = "Ver ajuste de silencio",
+            actionIntent = Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS
         )
     }
 
@@ -152,10 +213,20 @@ object DiagnosticsHelper {
 
             return when {
                 isWifiConnected -> DiagnosticResult.OK("Conectado a WiFi")
-                hasMobileData -> DiagnosticResult.Info("Usando datos móviles (el WiFi está apagado)")
+                hasMobileData -> DiagnosticResult.Info(
+                    message = "Usando datos móviles (el WiFi está apagado)",
+                    actionLabel = "Configurar WiFi",
+                    actionIntent = Settings.ACTION_WIFI_SETTINGS,
+                    secondaryActionLabel = "Configurar Datos",
+                    secondaryActionIntent = Settings.ACTION_DATA_ROAMING_SETTINGS
+                )
                 else -> DiagnosticResult.Warning(
                     message = "No hay conexión a internet",
-                    solution = "Para usar WhatsApp necesitas WiFi o datos móviles. Ve a Ajustes y actívalos"
+                    solution = "Para usar WhatsApp necesitas WiFi o datos móviles.",
+                    actionLabel = "Configurar WiFi",
+                    actionIntent = Settings.ACTION_WIFI_SETTINGS,
+                    secondaryActionLabel = "Configurar Datos",
+                    secondaryActionIntent = Settings.ACTION_DATA_ROAMING_SETTINGS
                 )
             }
         }
@@ -170,7 +241,9 @@ object DiagnosticsHelper {
         } catch (e: Exception) {
             DiagnosticResult.Warning(
                 message = "WhatsApp no está instalado",
-                solution = "Si quieres usar WhatsApp, pide ayuda para instalarlo desde Play Store"
+                solution = "Si quieres usar WhatsApp, pide ayuda para instalarlo desde Play Store",
+                actionLabel = "Instalar desde Play Store",
+                actionIntent = "https://play.google.com/store/apps/details?id=com.whatsapp"
             )
         }
     }

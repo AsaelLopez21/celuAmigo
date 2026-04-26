@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -64,11 +65,11 @@ class FloatingContactsWindow(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.CENTER
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
 
         floatingView = ComposeView(context).apply {
@@ -129,6 +130,34 @@ private fun ContactsFloatingUI(
     onCallWhatsApp: (Contact) -> Unit,
     onClose: () -> Unit,
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredContacts = remember(searchQuery, contacts) {
+        val trimmedQuery = searchQuery.trim()
+        if (trimmedQuery.isBlank()) {
+            contacts
+        } else {
+            contacts.filter { contact ->
+                // si nombre empieza
+                val matchesName = contact.name.startsWith(trimmedQuery, ignoreCase = true)
+                
+                // si numero empieza
+                val cleanQuery = trimmedQuery.filter { it.isDigit() }
+                val matchesNumber = if (cleanQuery.isNotEmpty()) {
+                    val cleanNumber = contact.phoneNumber.filter { it.isDigit() }
+                    val variations = listOf(
+                        cleanNumber,         
+                        cleanNumber.drop(1), 
+                        cleanNumber.drop(2), 
+                        cleanNumber.drop(3)
+                    )
+                    variations.any { it.startsWith(cleanQuery) }
+                } else false
+
+                matchesName || matchesNumber
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -139,7 +168,7 @@ private fun ContactsFloatingUI(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.8f)
+                .fillMaxHeight(0.85f)
                 .clickable(enabled = false) { /* */ },
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -150,12 +179,12 @@ private fun ContactsFloatingUI(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "Llamar a...",
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
@@ -173,18 +202,43 @@ private fun ContactsFloatingUI(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 12.dp),
+                    placeholder = { Text("Buscar nombre o número...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Limpiar")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    )
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), thickness = 1.dp)
 
                 // Lista de contactos
-                if (contacts.isEmpty()) {
-                    EmptyState()
+                if (filteredContacts.isEmpty()) {
+                    val message = if (contacts.isEmpty()) "No hay contactos" else "No se encontraron resultados"
+                    EmptyState(message)
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        items(contacts) { contact ->
+                        items(filteredContacts) { contact ->
                             ContactItemLarge(
                                 contact        = contact,
                                 isFavorite     = favoriteIds.contains(contact.id),
@@ -200,7 +254,7 @@ private fun ContactsFloatingUI(
 }
 
 @Composable
-private fun EmptyState() {
+private fun EmptyState(text: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -216,10 +270,11 @@ private fun EmptyState() {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "No hay contactos",
+            text = text,
             fontSize = 18.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            textAlign = TextAlign.Center
         )
     }
 }

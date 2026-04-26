@@ -845,6 +845,9 @@ class FloatingBubbleService : Service(),
             onBack   = {
                 diagnosticDetailWindow = null
                 onFixRequested()
+            },
+            onOpenInternalDialer = {
+                onDialRequested()
             }
         )
     }

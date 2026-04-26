@@ -1,7 +1,9 @@
 package com.example.celuamigo.ui.components
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.PixelFormat
+import android.net.Uri
 import android.os.Build
 import android.view.Gravity
 import android.view.WindowManager
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,7 @@ class FloatingDiagnosticDetailWindow(
         category: ProblemCategory,
         results: List<Pair<String, DiagnosticResult>>,
         onBack: () -> Unit,
+        onOpenInternalDialer: () -> Unit,
     ) {
         if (isShowing) return
 
@@ -84,7 +88,8 @@ class FloatingDiagnosticDetailWindow(
                         onBack   = {
                             dismiss()
                             onBack()
-                        }
+                        },
+                        onOpenInternalDialer = onOpenInternalDialer
                     )
                 }
             }
@@ -119,6 +124,7 @@ private fun DiagnosticDetailContent(
     category: ProblemCategory,
     results: List<Pair<String, DiagnosticResult>>,
     onBack: () -> Unit,
+    onOpenInternalDialer: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -130,7 +136,7 @@ private fun DiagnosticDetailContent(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.8f)
+                .fillMaxHeight(0.85f)
                 .clickable(enabled = false) { },
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -173,7 +179,7 @@ private fun DiagnosticDetailContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     items(results) { (title, result) ->
-                        SimpleResultCard(title, result)
+                        SimpleResultCard(title, result, onOpenInternalDialer)
                     }
                 }
             }
@@ -185,7 +191,9 @@ private fun DiagnosticDetailContent(
 private fun SimpleResultCard(
     title: String,
     result: DiagnosticResult,
+    onOpenInternalDialer: () -> Unit,
 ) {
+    val context = LocalContext.current
     val (iconColor, statusIcon) = when (result) {
         is DiagnosticResult.OK -> Pair(StatusOk, Icons.Default.CheckCircle)
         is DiagnosticResult.Warning -> Pair(StatusWarning, Icons.Default.Warning)
@@ -251,6 +259,44 @@ private fun SimpleResultCard(
                 lineHeight = 22.sp,
             )
 
+            // accion
+            val actionLabel = when(result) {
+                is DiagnosticResult.Warning -> result.actionLabel
+                is DiagnosticResult.Error -> result.actionLabel
+                is DiagnosticResult.Info -> result.actionLabel
+                else -> null
+            }
+            val actionIntent = when(result) {
+                is DiagnosticResult.Warning -> result.actionIntent
+                is DiagnosticResult.Error -> result.actionIntent
+                is DiagnosticResult.Info -> result.actionIntent
+                else -> null
+            }
+
+            // accion secundaria
+            val secondaryActionLabel = when(result) {
+                is DiagnosticResult.Warning -> result.secondaryActionLabel
+                is DiagnosticResult.Error -> result.secondaryActionLabel
+                is DiagnosticResult.Info -> result.secondaryActionLabel
+                else -> null
+            }
+            val secondaryActionIntent = when(result) {
+                is DiagnosticResult.Warning -> result.secondaryActionIntent
+                is DiagnosticResult.Error -> result.secondaryActionIntent
+                is DiagnosticResult.Info -> result.secondaryActionIntent
+                else -> null
+            }
+
+            if (actionLabel != null && actionIntent != null) {
+                Spacer(Modifier.height(16.dp))
+                ActionButton(actionLabel, actionIntent, onOpenInternalDialer)
+            }
+
+            if (secondaryActionLabel != null && secondaryActionIntent != null) {
+                Spacer(Modifier.height(8.dp))
+                ActionButton(secondaryActionLabel, secondaryActionIntent, onOpenInternalDialer)
+            }
+
             when (result) {
                 is DiagnosticResult.Warning, is DiagnosticResult.Error -> {
                     Spacer(Modifier.height(12.dp))
@@ -278,5 +324,47 @@ private fun SimpleResultCard(
                 else -> {}
             }
         }
+    }
+}
+
+@Composable
+private fun ActionButton(
+    label: String,
+    intentString: String,
+    onOpenInternalDialer: () -> Unit
+) {
+    val context = LocalContext.current
+    Button(
+        onClick = {
+            if (intentString == "internal:dialer") {
+                onOpenInternalDialer()
+            } else {
+                try {
+                    val intent = if (intentString.startsWith("market://") || intentString.startsWith("https://") || intentString.startsWith("tel:")) {
+                        Intent(Intent.ACTION_VIEW, Uri.parse(intentString))
+                    } else {
+                        Intent(intentString)
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    ) {
+        Icon(
+            imageVector = if (intentString == "internal:dialer") Icons.Default.Call else Icons.Default.OpenInNew,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontWeight = FontWeight.Bold)
     }
 }
