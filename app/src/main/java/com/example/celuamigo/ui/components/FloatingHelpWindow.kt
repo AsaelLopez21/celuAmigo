@@ -1,10 +1,6 @@
 package com.example.celuamigo.ui.components
 
 import android.content.Context
-import android.graphics.PixelFormat
-import android.os.Build
-import android.view.Gravity
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,18 +15,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.example.celuamigo.ui.theme.*
 
 data class HelpTopic(
     val id: String,
@@ -40,83 +30,30 @@ data class HelpTopic(
     val steps: List<String>,
 )
 
+/**
+ * Ventana flotante que muestra tutoriales y ayuda al usuario.
+ */
 class FloatingHelpWindow(
-    private val context: Context,
-    private val lifecycleOwner: LifecycleOwner,
-    private val viewModelStoreOwner: ViewModelStoreOwner,
-    private val savedStateRegistryOwner: SavedStateRegistryOwner,
-) {
-    private var windowManager: WindowManager? = null
-    private var floatingView: ComposeView? = null
-    private var isShowing = false
+    context: Context,
+    lifecycleOwner: LifecycleOwner,
+    viewModelStoreOwner: ViewModelStoreOwner,
+    savedStateRegistryOwner: SavedStateRegistryOwner,
+) : BaseFloatingWindow(context, lifecycleOwner, viewModelStoreOwner, savedStateRegistryOwner) {
 
     fun show(
         topics: List<HelpTopic>,
         onTopicClick: (HelpTopic) -> Unit,
         onBack: () -> Unit,
     ) {
-        if (isShowing) return
-
-        windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.CENTER
-        }
-
-        floatingView = ComposeView(context).apply {
-            setViewTreeLifecycleOwner(lifecycleOwner)
-            setViewTreeViewModelStoreOwner(viewModelStoreOwner)
-            setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-
-            setContent {
-                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
-                val darkTheme = prefs.getBoolean("dark_theme", false)
-
-                CeluamigoTheme(darkTheme = darkTheme) {
-                    HelpUI(
-                        topics       = topics,
-                        onTopicClick = onTopicClick,
-                        onBack       = {
-                            dismiss()
-                            onBack()
-                        }
-                    )
+        showInternal {
+            HelpUI(
+                topics       = topics,
+                onTopicClick = onTopicClick,
+                onBack       = {
+                    dismiss()
+                    onBack()
                 }
-            }
-        }
-
-        try {
-            windowManager?.addView(floatingView, params)
-            isShowing = true
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    fun dismiss() {
-        if (!isShowing) return
-        try {
-            floatingView?.let { view ->
-                if (view.isAttachedToWindow) {
-                    windowManager?.removeViewImmediate(view)
-                }
-            }
-            floatingView = null
-            isShowing = false
-        } catch (e: Exception) {
-            e.printStackTrace()
+            )
         }
     }
 }

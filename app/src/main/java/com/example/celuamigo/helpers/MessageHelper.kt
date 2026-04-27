@@ -1,23 +1,57 @@
-package com.example.celuamigo.utils
+package com.example.celuamigo.helpers
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.example.celuamigo.models.MessageChannel
+import com.example.celuamigo.models.MessageType
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import java.io.File
 
+/**
+ * Ayudante para el envío de mensajes a través de diferentes canales (SMS, WhatsApp).
+ */
 object MessageHelper {
 
     /**
-    abre app usuario solo presiona enviar
+     * Gestiona la lógica de envío de mensajes basada en el tipo y canal.
      */
-    fun sendSMS(context: Context, phoneNumber: String, message: String) {
+    fun handleSendMessage(context: Context, phoneNumber: String, data: String?, type: MessageType, channel: MessageChannel) {
+        when {
+            type == MessageType.TEXT -> {
+                val message = data ?: ""
+                if (channel == MessageChannel.SMS) {
+                    sendSMS(context, phoneNumber, message)
+                    Toast.makeText(context, "Enviando SMS...", Toast.LENGTH_SHORT).show()
+                } else {
+                    sendWhatsAppText(context, phoneNumber, message)
+                    Toast.makeText(context, "Enviando por WhatsApp...", Toast.LENGTH_SHORT).show()
+                }
+            }
+            type == MessageType.AUDIO && data != null -> {
+                val audioFile = File(data)
+                if (audioFile.exists()) {
+                    if (channel == MessageChannel.WHATSAPP) {
+                        sendWhatsAppAudio(context, phoneNumber, audioFile)
+                    } else {
+                        sendMMSAudio(context, phoneNumber, audioFile)
+                    }
+                    Toast.makeText(context, "Enviando audio...", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Error: El archivo de audio no existe", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    /**
+     * Abre la aplicación de SMS del sistema con el destinatario y mensaje prellenados.
+     */
+    private fun sendSMS(context: Context, phoneNumber: String, message: String) {
         try {
             val normalizedNumber = normalizePhoneNumber(phoneNumber)
-            // android.util.Log.d("MessageHelper", "Abriendo SMS a: $normalizedNumber")
-
             val intent = Intent(Intent.ACTION_SENDTO).apply {
                 data = Uri.parse("smsto:$normalizedNumber")
                 putExtra("sms_body", message)
@@ -35,11 +69,12 @@ object MessageHelper {
         }
     }
 
-    fun sendWhatsAppText(context: Context, phoneNumber: String, message: String): Boolean {
-        try {
+    /**
+     * Abre WhatsApp con una conversación para el número y mensaje indicados.
+     */
+    private fun sendWhatsAppText(context: Context, phoneNumber: String, message: String): Boolean {
+        return try {
             val normalizedNumber = normalizePhoneNumber(phoneNumber).replace("+", "")
-            android.util.Log.d("MessageHelper", "Abriendo WhatsApp texto a: $normalizedNumber")
-
             val encodedMessage = Uri.encode(message)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 data = Uri.parse("https://wa.me/$normalizedNumber?text=$encodedMessage")
@@ -48,22 +83,23 @@ object MessageHelper {
 
             if (intent.resolveActivity(context.packageManager) != null) {
                 context.startActivity(intent)
-                return true
+                true
             } else {
                 Toast.makeText(context, "WhatsApp no está instalado", Toast.LENGTH_SHORT).show()
-                return false
+                false
             }
         } catch (e: Exception) {
             android.util.Log.e("MessageHelper", "Error WhatsApp texto: ${e.message}")
             Toast.makeText(context, "Error al abrir WhatsApp", Toast.LENGTH_SHORT).show()
-            return false
+            false
         }
     }
 
-    fun sendWhatsAppAudio(context: Context, phoneNumber: String, audioFile: File): Boolean {
-        try {
-            android.util.Log.d("MessageHelper", "Compartiendo audio WhatsApp")
-
+    /**
+     * Comparte un archivo de audio a través de WhatsApp.
+     */
+    private fun sendWhatsAppAudio(context: Context, phoneNumber: String, audioFile: File): Boolean {
+        return try {
             val audioUri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
@@ -81,23 +117,24 @@ object MessageHelper {
                 val chooser = Intent.createChooser(intent, "Compartir audio")
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(chooser)
-                return true
+                true
             } else {
                 Toast.makeText(context, "WhatsApp no está instalado", Toast.LENGTH_SHORT).show()
-                return false
+                false
             }
         } catch (e: Exception) {
             android.util.Log.e("MessageHelper", "Error audio WhatsApp: ${e.message}")
             Toast.makeText(context, "Error al compartir audio", Toast.LENGTH_SHORT).show()
-            return false
+            false
         }
     }
 
-    fun sendMMSAudio(context: Context, phoneNumber: String, audioFile: File) {
+    /**
+     * Comparte un archivo de audio a través de MMS.
+     */
+    private fun sendMMSAudio(context: Context, phoneNumber: String, audioFile: File) {
         try {
             val normalizedNumber = normalizePhoneNumber(phoneNumber)
-            android.util.Log.d("MessageHelper", "Compartiendo audio MMS")
-
             val audioUri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
@@ -114,7 +151,7 @@ object MessageHelper {
 
             if (intent.resolveActivity(context.packageManager) != null) {
                 val chooser = Intent.createChooser(intent, "Enviar audio")
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)  
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(chooser)
             } else {
                 Toast.makeText(context, "No hay app de mensajes disponible", Toast.LENGTH_SHORT).show()

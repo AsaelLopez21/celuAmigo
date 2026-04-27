@@ -1,4 +1,3 @@
-
 package com.example.celuamigo.ui.components
 
 import android.content.Context
@@ -6,6 +5,9 @@ import android.view.MotionEvent
 import android.widget.FrameLayout
 import kotlin.math.abs
 
+/**
+ * FrameLayout que permite detectar gestos de arrastre para mover la ventana flotante.
+ */
 class DraggableFrameLayout(context: Context) : FrameLayout(context) {
 
     var onDragMove: ((dx: Float, dy: Float) -> Unit)? = null
@@ -20,12 +22,10 @@ class DraggableFrameLayout(context: Context) : FrameLayout(context) {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        android.util.Log.d("BUBBLE_DRAG", "dispatchTouchEvent ACTION: ${event.action}")
-
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                touchX     = event.rawX
-                touchY     = event.rawY
+                touchX = event.rawX
+                touchY = event.rawY
                 isDragging = false
                 onDragStart?.invoke()  
             }
@@ -40,8 +40,6 @@ class DraggableFrameLayout(context: Context) : FrameLayout(context) {
 
                 isDragging = true
                 onDragMove?.invoke(dx, dy)
-                android.util.Log.d("BUBBLE_DRAG", "DRAG dx=$dx dy=$dy")
-
                 return true
             }
 

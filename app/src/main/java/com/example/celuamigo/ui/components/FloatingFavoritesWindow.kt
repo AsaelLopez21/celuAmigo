@@ -1,48 +1,38 @@
 package com.example.celuamigo.ui.components
 
 import android.content.Context
-import android.graphics.PixelFormat
-import android.os.Build
-import android.view.Gravity
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.celuamigo.models.Contact
-import com.example.celuamigo.ui.theme.*
 
+/**
+ * Ventana para gestionar los contactos favoritos.
+ */
 class FloatingFavoritesWindow(
-    private val context: Context,
-    private val lifecycleOwner: LifecycleOwner,
-    private val viewModelStoreOwner: ViewModelStoreOwner,
-    private val savedStateRegistryOwner: SavedStateRegistryOwner,
-) {
-    private var windowManager: WindowManager? = null
-    private var floatingView: ComposeView? = null
-    private var isShowing = false
+    context: Context,
+    lifecycleOwner: LifecycleOwner,
+    viewModelStoreOwner: ViewModelStoreOwner,
+    savedStateRegistryOwner: SavedStateRegistryOwner,
+) : BaseFloatingWindow(context, lifecycleOwner, viewModelStoreOwner, savedStateRegistryOwner) {
 
     fun show(
         allContacts: List<Contact>,
@@ -50,78 +40,25 @@ class FloatingFavoritesWindow(
         onToggleFavorite: (Contact) -> Unit,
         onBack: () -> Unit,
     ) {
-        if (isShowing) return
+        showInternal {
+            var currentFavorites by remember { mutableStateOf(favoriteIds) }
 
-        windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.CENTER
-        }
-
-        floatingView = ComposeView(context).apply {
-            setViewTreeLifecycleOwner(lifecycleOwner)
-            setViewTreeViewModelStoreOwner(viewModelStoreOwner)
-            setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-
-            setContent {
-                val prefs = remember { context.getSharedPreferences("celuamigo_prefs", Context.MODE_PRIVATE) }
-                val darkTheme = prefs.getBoolean("dark_theme", false)
-                
-                var currentFavorites by remember { mutableStateOf(favoriteIds) }
-
-                CeluamigoTheme(darkTheme = darkTheme) {
-                    FavoritesUI(
-                        allContacts      = allContacts,
-                        favoriteIds      = currentFavorites,
-                        onToggleFavorite = { contact ->
-                            onToggleFavorite(contact)
-                            currentFavorites = if (currentFavorites.contains(contact.id)) {
-                                currentFavorites - contact.id
-                            } else {
-                                currentFavorites + contact.id
-                            }
-                        },
-                        onBack           = {
-                            dismiss()
-                            onBack()
-                        }
-                    )
+            FavoritesUI(
+                allContacts      = allContacts,
+                favoriteIds      = currentFavorites,
+                onToggleFavorite = { contact ->
+                    onToggleFavorite(contact)
+                    currentFavorites = if (currentFavorites.contains(contact.id)) {
+                        currentFavorites - contact.id
+                    } else {
+                        currentFavorites + contact.id
+                    }
+                },
+                onBack           = {
+                    dismiss()
+                    onBack()
                 }
-            }
-        }
-
-        try {
-            windowManager?.addView(floatingView, params)
-            isShowing = true
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    fun dismiss() {
-        if (!isShowing) return
-        try {
-            floatingView?.let { view ->
-                if (view.isAttachedToWindow) {
-                    windowManager?.removeViewImmediate(view)
-                }
-            }
-            floatingView = null
-            isShowing = false
-        } catch (e: Exception) {
-            e.printStackTrace()
+            )
         }
     }
 }
@@ -181,7 +118,7 @@ private fun FavoritesUI(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), thickness = 1.dp)
 
                 if (allContacts.isEmpty()) {
-                    EmptyContactsState()
+                    EmptyState("No hay contactos")
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -199,31 +136,6 @@ private fun FavoritesUI(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun EmptyContactsState() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            Icons.Default.Person,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "No hay contactos",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-        )
     }
 }
 
@@ -248,20 +160,7 @@ private fun FavoriteContactCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = contact.name.firstOrNull()?.uppercase() ?: "?",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            ContactAvatar(name = contact.name)
 
             Spacer(Modifier.width(16.dp))
 

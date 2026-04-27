@@ -1,9 +1,10 @@
-package com.example.celuamigo.model
+package com.example.celuamigo.models
 
 import androidx.compose.ui.graphics.vector.ImageVector
 
-//Item de configuracion de la app
-
+/**
+ * Item de configuración de la app
+ */
 data class AppSettingItem(
     val id: String,
     val title: String,
@@ -11,8 +12,9 @@ data class AppSettingItem(
     val icon: ImageVector,
 )
 
-//Acceso directo a ajustes del sistema
-
+/**
+ * Acceso directo a ajustes del sistema
+ */
 data class SystemSettingItem(
     val id: String,
     val title: String,

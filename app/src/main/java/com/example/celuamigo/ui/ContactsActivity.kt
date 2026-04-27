@@ -1,4 +1,5 @@
 package com.example.celuamigo.ui
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -12,17 +13,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,8 +28,9 @@ import androidx.core.content.ContextCompat
 import com.example.celuamigo.helpers.CallHelper
 import com.example.celuamigo.helpers.ContactsHelper
 import com.example.celuamigo.models.Contact
+import com.example.celuamigo.ui.components.ContactAvatar
+import com.example.celuamigo.ui.components.EmptyState
 import com.example.celuamigo.ui.theme.CeluamigoTheme
-
 
 class ContactsActivity : ComponentActivity() {
 
@@ -104,7 +102,6 @@ class ContactsActivity : ComponentActivity() {
     private fun showCallOptions(contact: Contact) {
         val hasWhatsApp = CallHelper.isWhatsAppInstalled(this)
 
-        // Mostrar diálogo con opciones de llamada
         val builder = android.app.AlertDialog.Builder(this)
         builder.setTitle("Llamar a ${contact.name}")
 
@@ -183,7 +180,7 @@ fun ContactsScreen(
                     PermissionNeeded(onRequestPermission)
                 }
                 contacts.isEmpty() -> {
-                    EmptyContactsView()
+                    EmptyState("No hay contactos")
                 }
                 else -> {
                     ContactsList(contacts, onContactClick)
@@ -203,7 +200,7 @@ private fun PermissionNeeded(onRequestPermission: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = Icons.Default.Person,
+            imageVector = Icons.Default.Call,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
             tint = MaterialTheme.colorScheme.primary,
@@ -229,30 +226,6 @@ private fun PermissionNeeded(onRequestPermission: () -> Unit) {
 }
 
 @Composable
-private fun EmptyContactsView() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.Person,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "No hay contactos",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-        )
-    }
-}
-
-@Composable
 private fun ContactsList(
     contacts: List<Contact>,
     onContactClick: (Contact) -> Unit,
@@ -262,7 +235,7 @@ private fun ContactsList(
         contentPadding = PaddingValues(vertical = 8.dp),
     ) {
         items(contacts) { contact ->
-            ContactItem(
+            ContactListItem(
                 contact = contact,
                 onClick = { onContactClick(contact) }
             )
@@ -271,58 +244,49 @@ private fun ContactsList(
 }
 
 @Composable
-private fun ContactItem(
+private fun ContactListItem(
     contact: Contact,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+    Column {
+        Row(
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = contact.name.firstOrNull()?.uppercase() ?: "?",
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+            ContactAvatar(name = contact.name)
+
+            Spacer(Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = contact.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = contact.phoneNumber,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+
+            Icon(
+                imageVector = Icons.Default.Call,
+                contentDescription = "Llamar",
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(24.dp),
             )
         }
-
-        Spacer(Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = contact.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = contact.phoneNumber,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-
-        Icon(
-            imageVector = Icons.Default.Call,
-            contentDescription = "Llamar",
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(24.dp),
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         )
     }
-
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
 }

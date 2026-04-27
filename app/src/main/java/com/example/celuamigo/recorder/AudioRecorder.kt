@@ -1,27 +1,22 @@
 package com.example.celuamigo.recorder
 
+import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.MediaRecorder
-import android.os.Build
-import android.util.Log
-import androidx.core.content.ContextCompat
-import java.io.File
-import java.io.IOException
-import android.Manifest
 import android.media.AudioFormat
 import android.media.AudioRecord
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import android.media.MediaRecorder
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.*
+import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+/**
+ * Gestor de grabación de audio en formato WAV.
+ */
 object AudioRecorder {
 
     private const val SAMPLE_RATE = 44100
@@ -43,34 +38,18 @@ object AudioRecorder {
 
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
-        ) {
-            android.util.Log.e("AudioRecorder", "Sin permiso")
-            return false
-        }
+        ) return false
 
-        if (isRecording) {
-            android.util.Log.w("AudioRecorder", "Ya grabando")
-            return false
-        }
+        if (isRecording) return false
 
         cleanup()
 
         return try {
-            val bufferSize = AudioRecord.getMinBufferSize(
-                SAMPLE_RATE,
-                CHANNEL_CONFIG,
-                AUDIO_FORMAT
-            )
+            val bufferSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
 
-            if (bufferSize == AudioRecord.ERROR || bufferSize == AudioRecord.ERROR_BAD_VALUE) {
-                android.util.Log.e("AudioRecorder", "Buffer inválido")
-                return false
-            }
+            if (bufferSize == AudioRecord.ERROR || bufferSize == AudioRecord.ERROR_BAD_VALUE) return false
 
             audioFile = File(ctx.cacheDir, "voice_${System.currentTimeMillis()}.wav")
-
-            android.util.Log.d("AudioRecorder", "${audioFile?.name}")
-            android.util.Log.d("AudioRecorder", "BufferSize: $bufferSize")
 
             audioRecord = AudioRecord(
                 MediaRecorder.AudioSource.MIC,
@@ -81,7 +60,6 @@ object AudioRecorder {
             )
 
             if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
-                android.util.Log.e("AudioRecorder", "No inicializado")
                 cleanup()
                 return false
             }
@@ -89,17 +67,11 @@ object AudioRecorder {
             audioRecord?.startRecording()
             isRecording = true
 
-            // Grabar en background
             recordingJob = CoroutineScope(Dispatchers.IO).launch {
                 writeAudioDataToFile(bufferSize)
             }
-
-            android.util.Log.d("AudioRecorder", "GRABANDooO")
             true
-
         } catch (e: Exception) {
-            android.util.Log.e("AudioRecorder", "Error: ${e.message}")
-            e.printStackTrace()
             cleanup()
             false
         }
@@ -107,77 +79,53 @@ object AudioRecorder {
 
     private fun writeAudioDataToFile(bufferSize: Int) {
         val buffer = ByteArray(bufferSize)
-        val outputStream = FileOutputStream(audioFile)
+        val file = audioFile ?: return
+        val outputStream = FileOutputStream(file)
 
         try {
             writeWavHeader(outputStream, SAMPLE_RATE, 1, 16)
-
             var totalBytesRead = 0
 
             while (isRecording) {
                 val bytesRead = audioRecord?.read(buffer, 0, buffer.size) ?: 0
-
                 if (bytesRead > 0) {
                     outputStream.write(buffer, 0, bytesRead)
                     totalBytesRead += bytesRead
                 }
             }
-
-            android.util.Log.d("AudioRecorder", "Total bytes: $totalBytesRead")
-
             outputStream.close()
-            updateWavHeader(audioFile!!, totalBytesRead)
-
+            updateWavHeader(file, totalBytesRead)
         } catch (e: Exception) {
-            android.util.Log.e("AudioRecorder", "Error escribiendo: ${e.message}")
+            e.printStackTrace()
         } finally {
-            try {
-                outputStream.close()
-            } catch (e: Exception) { }
+            try { outputStream.close() } catch (e: Exception) { }
         }
     }
 
     fun stopRecording(): File? {
-        return try {
-            if (!isRecording) {
-                android.util.Log.w("AudioRecorder", "no hay grabación")
-                return null
-            }
+        if (!isRecording) return null
+        isRecording = false
 
-            android.util.Log.d("AudioRecorder", "Deteniendo")
+        runBlocking {
+            recordingJob?.join()
+        }
 
-            isRecording = false
+        audioRecord?.apply {
+            stop()
+            release()
+        }
+        audioRecord = null
 
-            runBlocking {
-                recordingJob?.join()
-            }
-
-            audioRecord?.apply {
-                stop()
-                release()
-            }
-            audioRecord = null
-
-            val file = audioFile
-
-            if (file?.exists() == true && file.length() > 44) { // WAV header = 44 bytes
-                android.util.Log.d("AudioRecorder", "Guardado: ${file.name} (${file.length()} bytes)")
-                file
-            } else {
-                android.util.Log.e("AudioRecorder", "archivo vacío")
-                file?.delete()
-                null
-            }
-
-        } catch (e: Exception) {
-            android.util.Log.e("AudioRecorder", "Error detener: ${e.message}")
-            cleanup()
+        val file = audioFile
+        return if (file?.exists() == true && file.length() > 44) {
+            file
+        } else {
+            file?.delete()
             null
         }
     }
 
     fun cancelRecording() {
-        android.util.Log.d("AudioRecorder", "Cancelando...")
         isRecording = false
         runBlocking {
             recordingJob?.cancelAndJoin()
@@ -197,21 +145,11 @@ object AudioRecorder {
 
     fun isRecording() = isRecording
 
-    // crear WAV
-
-    private fun writeWavHeader(
-        out: FileOutputStream,
-        sampleRate: Int,
-        channels: Int,
-        bitDepth: Int
-    ) {
+    private fun writeWavHeader(out: FileOutputStream, sampleRate: Int, channels: Int, bitDepth: Int) {
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-
         header.put("RIFF".toByteArray())
-        header.putInt(0) // Placeholder para tamaño
+        header.putInt(0)
         header.put("WAVE".toByteArray())
-
-        // fmt chunk
         header.put("fmt ".toByteArray())
         header.putInt(16) 
         header.putShort(1) 
@@ -220,11 +158,8 @@ object AudioRecorder {
         header.putInt(sampleRate * channels * bitDepth / 8) 
         header.putShort((channels * bitDepth / 8).toShort()) 
         header.putShort(bitDepth.toShort())
-
-        // data chunk
         header.put("data".toByteArray())
         header.putInt(0)
-
         out.write(header.array())
     }
 
@@ -233,7 +168,6 @@ object AudioRecorder {
         try {
             raf.seek(4)
             raf.write(intToByteArray(audioDataSize + 36))
-
             raf.seek(40)
             raf.write(intToByteArray(audioDataSize))
         } finally {

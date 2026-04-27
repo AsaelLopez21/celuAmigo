@@ -1,4 +1,4 @@
-package com.example.celuamigo.utils
+package com.example.celuamigo.helpers
 
 import android.content.Context
 import android.media.AudioManager
@@ -9,8 +9,10 @@ import android.provider.Settings
 import android.telephony.TelephonyManager
 import com.example.celuamigo.models.DiagnosticResult
 
-
- // Ejecuta diagnosticos para ayudar al usuario a resolver problemas comunesal usar su telefono (llamadas, mensajes, sonido, etc).
+/**
+ * Ejecuta diagnósticos para ayudar al usuario a resolver problemas comunes 
+ * al usar su teléfono (llamadas, mensajes, sonido, etc).
+ */
 object DiagnosticsHelper {
 
     fun checkAirplaneMode(context: Context): DiagnosticResult {
@@ -78,7 +80,6 @@ object DiagnosticsHelper {
 
     fun checkNetworkSignal(context: Context): DiagnosticResult {
         val telephonyManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-
         val simState = telephonyManager.simState
 
         return when (simState) {
